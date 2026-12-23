@@ -27,7 +27,7 @@ COPY scripts/p348_marketplace_cli.ts scripts/p348_marketplace_cli.ts
 COPY contracts/p349_composition_kernel.ts contracts/p349_composition_kernel.ts
 COPY scripts/p349_composition_cli.ts scripts/p349_composition_cli.ts
 COPY hwpx_mcp/render/rhwp_wasm/package.json /renderer/package.json
-RUN mkdir -p /out && npx --yes -p typescript@5.9.2 tsc --strict --target ES2022 --module commonjs --rootDir . --outDir /out contracts/p345_runtime.ts contracts/p345_extension_sdk.ts scripts/p345_runtime_cli.ts contracts/p346_capability_kernel.ts contracts/p346_extension_sdk.ts scripts/p346_platform_cli.ts contracts/p347_supply_chain_kernel.ts scripts/p347_supply_chain_cli.ts contracts/p348_marketplace_kernel.ts scripts/p348_marketplace_cli.ts contracts/p349_composition_kernel.ts scripts/p349_composition_cli.ts && npm install --prefix /renderer --no-audit --no-fund --omit=dev
+RUN mkdir -p /out && npx --yes -p typescript@5.9.2 tsc --strict --target ES2022 --module commonjs --rootDir . --outDir /out contracts/p345_runtime.ts contracts/p345_extension_sdk.ts scripts/p345_runtime_cli.ts contracts/p346_capability_kernel.ts contracts/p346_extension_sdk.ts scripts/p346_platform_cli.ts contracts/p347_supply_chain_kernel.ts scripts/p347_supply_chain_cli.ts contracts/p348_marketplace_kernel.ts scripts/p348_marketplace_cli.ts contracts/p349_composition_kernel.ts scripts/p349_composition_cli.ts && npm install --prefix /renderer --no-audit --no-fund --omit=dev && apt-get update && apt-get install -y --no-install-recommends fonts-nanum fonts-dejavu-core
 
 FROM docker.io/library/python:3.12-slim AS release-smoke-builder
 
@@ -142,6 +142,7 @@ COPY --from=release-smoke-builder /app/hwpx_mcp /app/hwpx_mcp
 COPY --from=release-smoke-builder /app/scripts /app/scripts
 COPY --from=release-smoke-builder /app/runtime /app/runtime
 COPY --from=platform-typescript-builder /renderer/node_modules /app/hwpx_mcp/render/rhwp_wasm/node_modules
+COPY --from=platform-typescript-builder /usr/share/fonts/truetype /usr/share/fonts/truetype
 # Explicitly required small metadata seeds, not broad copied third-party corpora.
 COPY benchmarks/p43_release_history.json /app/benchmarks/p43_release_history.json
 COPY benchmarks/p44_release_seed.json /app/benchmarks/p44_release_seed.json

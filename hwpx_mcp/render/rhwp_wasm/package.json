@@ -2,5 +2,5 @@
   "name": "hwpx-page-renderer",
   "private": true,
   "type": "module",
-  "dependencies": { "@rhwp/core": "0.9.3" }
+  "dependencies": { "@rhwp/core": "0.9.3", "@resvg/resvg-js": "2.6.2" }
 }

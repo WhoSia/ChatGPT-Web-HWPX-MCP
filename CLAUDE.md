@@ -25,6 +25,7 @@ Deploys are manual (Render, auto-deploy off) and need the owner's approval.
 ## Lessons from the owner's corrections
 - Hangul's equation editor is not LaTeX. `rm` stays upright until `it`; brackets that should grow need `LEFT`/`RIGHT`; `&` aligns columns in `cases` (do not fake it with `~`); a backtick is a quarter space, `~` a full one; a boxed formula is padded as ``box{` … `}``. A LaTeX command the converter refuses leaves raw source in the document, so test new commands.
 - People bring their own `.hwpx` or `.hwp` forms. Keeping their formatting matters more than generating pretty new documents.
+- Recurring asks from the earlier development chats: keep forms with nested tables and merged cells intact when editing them; created documents should look as finished as a Word or PDF report (table padding, visible hierarchy); commit often.
 - Body text carries no defensive sentences and no unverified page citations; uncertainty belongs in a memo.
 - Compare with other HWP MCP servers by trying to do their task (form filling, `.hwp` input, preview, PDF), and take what is better. Licenses first; do not copy code.
 - Report in Korean, plainly: what now works, what does not, what the owner must do.

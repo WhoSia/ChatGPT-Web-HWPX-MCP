@@ -1,7 +1,7 @@
-// Usage: node --liftoff-only render.mjs <input.hwpx|hwp> <pageIndex> <out.png> [dpi]
+// Usage: node --liftoff-only render.mjs <input.hwpx|hwp> <pageIndex|first-last> <out.png> [dpi]
 import fs from 'node:fs';
-import init, { HwpDocument } from '@rhwp/core';
 import { Resvg } from '@resvg/resvg-js';
+import { open } from './engine.mjs';
 
 // rhwp emits equation glyphs as HancomEQN private-use code points; without
 // that font they draw as blanks. Observed code points only.
@@ -15,29 +15,35 @@ map(0xE04F, ':');
 map(0xE052, ',');
 glyphs.set(0xE055, '&lt;').set(0xE056, '&gt;');
 
-// rhwp asks the host for text widths; this is an estimate, so line breaks can differ from Hancom.
-globalThis.measureTextWidth = (font, text) => {
-  const px = Number(/([\d.]+)px/.exec(font)?.[1] ?? 12);
-  let width = 0;
-  for (const ch of text) width += ch.codePointAt(0) > 0x2000 ? px : px * 0.52;
-  return width;
-};
-
+// pageIndex "all" writes <out.png>.0, .1, ... for every page.
 const [input, pageArg, output, dpi = '90'] = process.argv.slice(2);
-await init({ module_or_path: fs.readFileSync(new URL(import.meta.resolve('@rhwp/core/rhwp_bg.wasm'))) });
-const doc = new HwpDocument(new Uint8Array(fs.readFileSync(input)));
+const doc = open(input);
 const pages = doc.pageCount();
-const page = Number(pageArg);
-if (!Number.isInteger(page) || page < 0 || page >= pages) {
-  console.log(JSON.stringify({ pages, error: 'PAGE_OUT_OF_RANGE' }));
-} else {
-  const svg = doc.renderPageSvg(page).replace(/[\uE000-\uF8FF]/g, (c) => glyphs.get(c.charCodeAt(0)) ?? c);
+
+// Loading only the bundled Korean fonts is several times faster than a system scan.
+const fontDirs = ['/usr/share/fonts/truetype/nanum', '/usr/share/fonts/truetype/dejavu']
+  .filter((dir) => fs.existsSync(dir));
+
+const draw = (index, path) => {
+  const svg = doc.renderPageSvg(index).replace(/[\uE000-\uF8FF]/g, (c) => glyphs.get(c.charCodeAt(0)) ?? c);
   const image = new Resvg(svg, {
     fitTo: { mode: 'zoom', value: Number(dpi) / 96 },
     background: 'white',
-    font: { loadSystemFonts: true, defaultFontFamily: 'NanumMyeongjo',
+    font: { loadSystemFonts: fontDirs.length === 0, fontDirs, defaultFontFamily: 'NanumMyeongjo',
             serifFamily: 'NanumMyeongjo', sansSerifFamily: 'NanumGothic' },
   });
-  fs.writeFileSync(output, image.render().asPng());
+  fs.writeFileSync(path, image.render().asPng());
+};
+
+// "a-b" (0-based, inclusive) writes <out.png>.a … .b; the caller keeps ranges
+// short so memory is returned to the system between processes.
+const [first, last = first] = String(pageArg).split('-').map(Number);
+if (!Number.isInteger(first) || !Number.isInteger(last) || first < 0 || first >= pages || last < first) {
+  console.log(JSON.stringify({ pages, error: 'PAGE_OUT_OF_RANGE' }));
+} else if (pageArg.includes('-')) {
+  for (let i = first; i <= Math.min(last, pages - 1); i += 1) draw(i, `${output}.${i}`);
+  console.log(JSON.stringify({ pages }));
+} else {
+  draw(first, output);
   console.log(JSON.stringify({ pages }));
 }

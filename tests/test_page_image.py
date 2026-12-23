@@ -4,7 +4,8 @@ import tempfile
 
 from hwpx import HwpxDocument
 
-from hwpx_mcp.render.page_image import PageRenderError, render_page_png, renderer_available
+from hwpx_mcp.render.page_image import (
+    PageRenderError, hwp_to_hwpx, render_page_png, render_pdf, renderer_available)
 
 
 @unittest.skipUnless(renderer_available(), "rhwp renderer not installed (npm install in rhwp_wasm)")
@@ -33,6 +34,19 @@ class PageImageTest(unittest.TestCase):
                 return render_page_png(path.read_bytes())[0]
 
         self.assertNotEqual(draw("abc"), draw("xyz"))
+
+    def test_pdf_has_one_page_per_document_page(self):
+        pdf, pages = render_pdf(self._document())
+        self.assertEqual(pages, 1)
+        self.assertTrue(pdf.startswith(b"%PDF-1.4") and pdf.endswith(b"%%EOF\n"))
+        self.assertIn(b"/Count 1", pdf)
+        # The cross-reference offset must point at the table.
+        start = int(pdf.rsplit(b"startxref\n", 1)[1].split()[0])
+        self.assertEqual(pdf[start:start + 4], b"xref")
+
+    def test_broken_hwp_is_refused(self):
+        with self.assertRaisesRegex(PageRenderError, "RENDER_FAILED"):
+            hwp_to_hwpx(bytes.fromhex("d0cf11e0a1b11ae1") + b"not a document")
 
     def test_page_past_end_is_refused(self):
         with self.assertRaisesRegex(PageRenderError, "PAGE_OUT_OF_RANGE"):

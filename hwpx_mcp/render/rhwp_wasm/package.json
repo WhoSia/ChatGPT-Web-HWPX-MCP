@@ -1,0 +1,6 @@
+{
+  "name": "hwpx-page-renderer",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@rhwp/core": "0.9.3" }
+}

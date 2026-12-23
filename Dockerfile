@@ -129,6 +129,11 @@ CMD ["python", "server_p2.py"]
 
 # Distribution boundary: clean image stage, not layer-deletion of copied corpus.
 # Inherited build layers are discarded; copy only the deployable runtime.
+FROM docker.io/library/node:22-slim AS page-renderer
+WORKDIR /renderer
+COPY hwpx_mcp/render/rhwp_wasm/package.json ./
+RUN npm install --no-audit --no-fund --omit=dev
+
 FROM docker.io/library/python:3.12-slim AS production
 WORKDIR /app
 ENV HWPX_PRODUCT_RELEASE=0.43.0-p4.18
@@ -140,6 +145,7 @@ COPY --from=release-smoke-builder /app/p414_evidence_store.sql /app/p414_evidenc
 COPY --from=release-smoke-builder /app/hwpx_mcp /app/hwpx_mcp
 COPY --from=release-smoke-builder /app/scripts /app/scripts
 COPY --from=release-smoke-builder /app/runtime /app/runtime
+COPY --from=page-renderer /renderer/node_modules /app/hwpx_mcp/render/rhwp_wasm/node_modules
 # Explicitly required small metadata seeds, not broad copied third-party corpora.
 COPY benchmarks/p43_release_history.json /app/benchmarks/p43_release_history.json
 COPY benchmarks/p44_release_seed.json /app/benchmarks/p44_release_seed.json

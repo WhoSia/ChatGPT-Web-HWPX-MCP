@@ -1579,7 +1579,7 @@ async def main() -> None:
             ))
             assert any("성명: 김우준" == p["text"] for p in filled_map["paragraphs"])
 
-            rich_call = await client.call_tool("create_rich_document_and_deliver", {
+            rich_call = await client.call_tool("create_rich_plan_copy_and_deliver", {
                 "rich_plan": {
                     "preset": "polished-report",
                     "sections": [

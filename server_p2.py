@@ -6625,7 +6625,9 @@ def evaluate_document_preview_readiness(document_id: str, mode: str = "POLISHED_
     }
 
 
-@core.mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+# Own tool name for the same reason as fill_template_copy_and_deliver.
+@core.mcp.tool(name="create_rich_plan_copy_and_deliver",
+               annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
 def create_rich_document_and_deliver(
     rich_plan: dict,
     filename: str = "document.hwpx",

@@ -19,8 +19,8 @@ class P426EquationCompatibilityTests(unittest.TestCase):
         result = normalize_equation_latex(raw)
         self.assertEqual(result["normalized_latex"], raw)
         self.assertEqual(result["removed_spacing_commands"], [])
-        with self.assertRaisesRegex(ValueError, "LATEX_TO_EQEDIT_UNSUPPORTED"):
-            describe_equation(raw, policy="strict")
+        # Thin spaces are now written natively (EqEdit backtick), not refused.
+        self.assertIn("` dx", describe_equation(raw, policy="strict")["eqedit_script"])
 
     def test_opt_in_portable_drops_only_spacing_commands(self):
         raw = r"\int_0^1 x^2\,dx"

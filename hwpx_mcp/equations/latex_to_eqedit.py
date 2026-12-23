@@ -15,6 +15,11 @@ from hwpx.equation.authoring import (
 
 
 _ARGUMENT_BOUNDARIES = frozenset({"}", "^", "_", "&", r"\\", r"\right", r"\end"})
+# Spacing and boxes the upstream converter refuses. In EqEdit a backtick is a
+# quarter space and ~ a full one; the padded box follows the owner's correction
+# made in Hancom.
+_SPACES = {",": "`", ":": "`", ";": "~", " ": "~", "!": ""}
+_SPACE_COMMANDS = {r"\quad": "~~", r"\qquad": "~~~~"}
 _EQEDIT_PART = re.compile(r'"[^"]*"|[_^]\{|[{}]|[^\s"{}^_]+|[_^]')
 
 
@@ -41,6 +46,25 @@ class _ArgumentBoundedParser(_LatexParser):
             return super()._environment(depth)
         finally:
             self._sequence_stop = outer_stop
+
+    def _atom(self, depth: int) -> str:
+        token = self._peek()
+        if token in _SPACE_COMMANDS:
+            self._next()
+            return _SPACE_COMMANDS[token]
+        if token == r"\operatorname":
+            self._next()
+            return self._text_literal()
+        if token in (r"\mathbf", r"\boxed"):
+            self._next()
+            body = self._group_or_atom(depth)
+            return f"bold {{{body}}}" if token == r"\mathbf" else f"box {{` {body} `}}"
+        return super()._atom(depth)
+
+    def _escaped_char(self, char: str) -> str:
+        if char in _SPACES:
+            return _SPACES[char]
+        return super()._escaped_char(char)
 
     def _group_or_atom(self, depth: int) -> str:
         token = self._peek()

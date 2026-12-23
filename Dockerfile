@@ -26,7 +26,8 @@ COPY contracts/p348_marketplace_kernel.ts contracts/p348_marketplace_kernel.ts
 COPY scripts/p348_marketplace_cli.ts scripts/p348_marketplace_cli.ts
 COPY contracts/p349_composition_kernel.ts contracts/p349_composition_kernel.ts
 COPY scripts/p349_composition_cli.ts scripts/p349_composition_cli.ts
-RUN mkdir -p /out && npx --yes -p typescript@5.9.2 tsc --strict --target ES2022 --module commonjs --rootDir . --outDir /out contracts/p345_runtime.ts contracts/p345_extension_sdk.ts scripts/p345_runtime_cli.ts contracts/p346_capability_kernel.ts contracts/p346_extension_sdk.ts scripts/p346_platform_cli.ts contracts/p347_supply_chain_kernel.ts scripts/p347_supply_chain_cli.ts contracts/p348_marketplace_kernel.ts scripts/p348_marketplace_cli.ts contracts/p349_composition_kernel.ts scripts/p349_composition_cli.ts
+COPY hwpx_mcp/render/rhwp_wasm/package.json /renderer/package.json
+RUN mkdir -p /out && npx --yes -p typescript@5.9.2 tsc --strict --target ES2022 --module commonjs --rootDir . --outDir /out contracts/p345_runtime.ts contracts/p345_extension_sdk.ts scripts/p345_runtime_cli.ts contracts/p346_capability_kernel.ts contracts/p346_extension_sdk.ts scripts/p346_platform_cli.ts contracts/p347_supply_chain_kernel.ts scripts/p347_supply_chain_cli.ts contracts/p348_marketplace_kernel.ts scripts/p348_marketplace_cli.ts contracts/p349_composition_kernel.ts scripts/p349_composition_cli.ts && npm install --prefix /renderer --no-audit --no-fund --omit=dev
 
 FROM docker.io/library/python:3.12-slim AS release-smoke-builder
 
@@ -129,11 +130,6 @@ CMD ["python", "server_p2.py"]
 
 # Distribution boundary: clean image stage, not layer-deletion of copied corpus.
 # Inherited build layers are discarded; copy only the deployable runtime.
-FROM docker.io/library/node:22-slim AS page-renderer
-WORKDIR /renderer
-COPY hwpx_mcp/render/rhwp_wasm/package.json ./
-RUN npm install --no-audit --no-fund --omit=dev
-
 FROM docker.io/library/python:3.12-slim AS production
 WORKDIR /app
 ENV HWPX_PRODUCT_RELEASE=0.43.0-p4.18
@@ -145,7 +141,7 @@ COPY --from=release-smoke-builder /app/p414_evidence_store.sql /app/p414_evidenc
 COPY --from=release-smoke-builder /app/hwpx_mcp /app/hwpx_mcp
 COPY --from=release-smoke-builder /app/scripts /app/scripts
 COPY --from=release-smoke-builder /app/runtime /app/runtime
-COPY --from=page-renderer /renderer/node_modules /app/hwpx_mcp/render/rhwp_wasm/node_modules
+COPY --from=platform-typescript-builder /renderer/node_modules /app/hwpx_mcp/render/rhwp_wasm/node_modules
 # Explicitly required small metadata seeds, not broad copied third-party corpora.
 COPY benchmarks/p43_release_history.json /app/benchmarks/p43_release_history.json
 COPY benchmarks/p44_release_seed.json /app/benchmarks/p44_release_seed.json
@@ -172,6 +168,7 @@ ENV P349_TS_RUNTIME=/app/runtime/scripts/p349_composition_cli.js
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 ENV MCP_PATH=/mcp
+ENV HWPX_SURFACE=compact
 ENV P1_OBJECT_DIR=/tmp/chatgpt-web-hwpx-mcp-p1
 ENV P1_DOC_TTL_SECONDS=1800
 ENV P1_MAX_TEXT_CHARS=100000

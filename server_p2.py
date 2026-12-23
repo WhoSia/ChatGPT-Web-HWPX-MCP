@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import tempfile
 import time
 import unicodedata
@@ -49,6 +50,7 @@ from hwpx_mcp.document.p320_annotation_apparatus import (
 )
 from hwpx_mcp.interfaces.p423_styles_mcp import register_p423_style_tools
 from hwpx_mcp.interfaces.p423_pdf_mcp import register_p423_native_pdf_tools
+from hwpx_mcp.interfaces.compact_surface import apply_compact_surface
 from hwpx_mcp.document.p321_document_composer import (
     document_plan_contract,
     validate_document_plan as validate_composition_plan,
@@ -7630,6 +7632,8 @@ if __name__ == "__main__":
     host = os.environ.get("MCP_HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", os.environ.get("MCP_PORT", "8000")))
     path = os.environ.get("MCP_PATH", "/mcp")
+    if os.environ.get("HWPX_SURFACE") == "compact":
+        apply_compact_surface(sys.modules[__name__])
     core.mcp.run(
         "streamable-http",
         host=host,

@@ -8,6 +8,21 @@ A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io
 
 > **Current release status (2026-10-14):** GitHub PRs [#13](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/13), [#14](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/14), [#15](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/15), and **P4.21 [#16](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/16)** are merged. The P4.21 source merge SHA is `dc946b73aaa33a7e1606c701647709653e8c5a6a`, followed by WhoSia documentation-only commits. **Last directly verified Render LIVE commit:** `065922057645abc9ae2b27c9c18a5cca2bce84a2`, P4.20, with production MCP reporting `0.43.0-p4.18`. The public production-boundary CI for later main correctly reports `PRODUCTION_VERSION_STALE`; this is **not** a successful P4.21 deployment. Main release-health image builds also encountered public ECR HTTP 429; the original failures are not erased by successful PR-only tests. Independent Hancom-native visual evidence and full consumer-delivery certification remain pending. See [product authority](PRODUCT_AUTHORITY.md) and [operations runbook](docs/RELEASE_OPERATIONS.md).
 
+## Tools the deployed server lists
+
+The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees seven tools:
+
+| Tool | Does |
+| --- | --- |
+| `hwpx_create` | Markdown (headings, lists, tables, LaTeX math) to a new document |
+| `hwpx_upload_link` | One-time browser link for your own `.hwpx` (10 minutes, 8 MB) |
+| `hwpx_read` | Paragraphs, equations and table grids with edit addresses |
+| `hwpx_edit` | Find/replace, paragraph or table edits, keeping the formatting |
+| `hwpx_preview` | One page as a PNG (rhwp layout, not Hancom's) |
+| `hwpx_download` / `hwpx_restore` | Fresh link, or go back to an earlier revision |
+
+Without the variable the server lists every phase tool, as the rest of this README describes.
+
 ## What you can do
 
 | Goal | Current product surface | Important boundary |

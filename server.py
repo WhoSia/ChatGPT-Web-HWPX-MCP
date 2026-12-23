@@ -744,11 +744,11 @@ async def oauth_approve(request):
         request_id = request.query_params.get("request", "")
         status = OAUTH_PROVIDER.approval_status(request_id)
         if status == "missing":
-            return HTMLResponse("<h1>Authorization request expired</h1><p>Return to ChatGPT and reconnect the app.</p>", status_code=410, headers=headers)
+            return HTMLResponse("<h1>Authorization request expired</h1><p>Return to your AI app and reconnect.</p>", status_code=410, headers=headers)
         if status == "unconfigured":
             return HTMLResponse("<h1>OAuth not configured</h1><p>Set P11_OAUTH_PASSPHRASE on the server, then reconnect.</p>", status_code=503, headers=headers)
         safe_request = html.escape(request_id, quote=True)
-        body = f"""<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Authorize HWPX MCP</title></head><body><main><h1>Authorize ChatGPT Web HWPX MCP</h1><p>This grants the current ChatGPT MCP client permission to create, ingest, inspect, export, and delete bounded HWPX documents.</p><form method=\"post\" action=\"/oauth/approve\" autocomplete=\"off\"><input type=\"hidden\" name=\"request\" value=\"{safe_request}\"><label>Authorization passphrase <input type=\"password\" name=\"passphrase\" required minlength=\"12\" autofocus></label><button type=\"submit\" name=\"decision\" value=\"approve\">Authorize</button><button type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></form></main></body></html>"""
+        body = f"""<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Authorize HWPX MCP</title></head><body><main><h1>Authorize ChatGPT Web HWPX MCP</h1><p>This grants the connecting MCP client permission to create, ingest, inspect, export, and delete bounded HWPX documents.</p><form method=\"post\" action=\"/oauth/approve\" autocomplete=\"off\"><input type=\"hidden\" name=\"request\" value=\"{safe_request}\"><label>Authorization passphrase <input type=\"password\" name=\"passphrase\" required minlength=\"12\" autofocus></label><button type=\"submit\" name=\"decision\" value=\"approve\">Authorize</button><button type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></form></main></body></html>"""
         return HTMLResponse(body, headers=headers)
 
     body = (await request.body()).decode("utf-8", errors="replace")
@@ -763,7 +763,7 @@ async def oauth_approve(request):
     supplied = form.get("passphrase", [""])[0]
     ok, result = OAUTH_PROVIDER.approve(request_id, supplied)
     if not ok:
-        return HTMLResponse(f"<h1>Authorization failed</h1><p>{html.escape(result)}</p><p>Return to ChatGPT and retry authorization.</p>", status_code=401, headers=headers)
+        return HTMLResponse(f"<h1>Authorization failed</h1><p>{html.escape(result)}</p><p>Return to your AI app and retry authorization.</p>", status_code=401, headers=headers)
     return RedirectResponse(result, status_code=303, headers=headers)
 
 

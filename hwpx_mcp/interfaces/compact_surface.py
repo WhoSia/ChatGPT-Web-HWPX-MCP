@@ -14,31 +14,34 @@ import hashlib
 import hmac
 import secrets
 import time
+from pathlib import Path
 
 from mcp.server.mcpserver import Image
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from hwpx_mcp.delivery.p333_file_delivery import export_revision, handoff
+from hwpx_mcp.forms.blanks import find_blanks, plan_fill
 from hwpx_mcp.interfaces.p425_competitive_workflows import markdown_to_rich_plan
-from hwpx_mcp.render.page_image import render_page_png
+from hwpx_mcp.render.page_image import hwp_to_hwpx, render_page_png, render_pdf
 
 UPLOAD_TTL_SECONDS = 600
 
 INSTRUCTIONS = (
     "Korean Hangul (HWPX) documents. New document: hwpx_create from Markdown. "
     "Existing file: hwpx_upload_link, give the person the link, they reply with the "
-    "document_id. Then hwpx_read, hwpx_edit (keeps the original formatting), and "
+    "document_id. Then hwpx_read, hwpx_edit (keeps the original formatting), or "
+    "hwpx_form + hwpx_fill for blank forms, and "
     "hwpx_preview to check the page before handing over the download link."
 )
 
 _UPLOAD_PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HWPX 올리기</title>
+<title>한글 문서 올리기</title>
 <body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem">
-<h1>HWPX 올리기</h1><input id="f" type="file" accept=".hwpx">
-<p id="s">.hwpx 파일 하나를 고르면 바로 올라갑니다 (8MB 이하).</p>
+<h1>한글 문서 올리기</h1><input id="f" type="file" accept=".hwpx,.hwp">
+<p id="s">.hwpx 또는 .hwp 파일 하나를 고르면 바로 올라갑니다 (8MB 이하). .hwp는 .hwpx로 변환합니다.</p>
 <script>
 f.onchange=async()=>{const x=f.files[0];if(!x)return;s.textContent='올리는 중…';
 const r=await fetch(location.href+'&name='+encodeURIComponent(x.name),{method:'POST',body:x});
@@ -75,8 +78,10 @@ def register_upload(core) -> None:
             payload += chunk
             if len(payload) > core.MAX_INGEST_BYTES:
                 return JSONResponse({"error": "FILE_TOO_LARGE"}, 413, headers)
-        if payload[:2] != b"PK":
-            return JSONResponse({"error": "NOT_HWPX (.hwp는 한글에서 .hwpx로 저장해 주세요)"}, 415, headers)
+        legacy = payload[:8] == bytes.fromhex("d0cf11e0a1b11ae1")
+        if not legacy and payload[:2] != b"PK":
+            return JSONResponse({"error": "NOT_HWP_OR_HWPX"}, 415, headers)
+        filename = core.sanitize_filename(query.get("name", "uploaded.hwpx"))
         document_id = core._idempotent_document_id(core.SUBJECT, "upload:" + nonce)
         try:
             core._load_metadata(document_id)
@@ -84,16 +89,25 @@ def register_upload(core) -> None:
         except FileNotFoundError:
             pass
         path, _ = core._paths(document_id)
+        if legacy:
+            try:
+                payload = await asyncio.to_thread(hwp_to_hwpx, bytes(payload))
+            except RuntimeError:
+                return JSONResponse(
+                    {"error": "HWP_CONVERSION_FAILED (암호·배포용 문서는 한글에서 .hwpx로 저장해 주세요)"}, 422, headers)
+            filename = core.sanitize_filename(Path(query.get("name", "uploaded.hwp")).stem + ".hwpx")
         try:
             path.write_bytes(bytes(payload))
             validation, normalization = core._validate_and_normalize_ingress(path)
             metadata = core._metadata(
                 document_id,
-                filename=core.sanitize_filename(query.get("name", "uploaded.hwpx")),
+                filename=filename,
                 owner_subject=core.SUBJECT,
                 validation=validation,
                 source="existing-ingress",
             )
+            if legacy:
+                metadata["converted_from"] = "hwp"
             if normalization is not None:
                 metadata["ingress_normalization"] = normalization
             core._write_metadata(document_id, metadata)
@@ -101,6 +115,37 @@ def register_upload(core) -> None:
             core._delete_document_files(document_id)
             return JSONResponse({"error": f"INVALID_HWPX: {type(exc).__name__}"}, 422, headers)
         return JSONResponse({"document_id": document_id}, headers=headers)
+
+
+def _pdf_signature(core, document_id: str, revision: int, expiry: int) -> str:
+    message = f"pdf|{document_id}|{revision}|{expiry}".encode()
+    return hmac.new(core._download_secret(), message, hashlib.sha256).hexdigest()
+
+
+def register_pdf(core) -> None:
+    """Render a revision to PDF when its signed link is opened."""
+
+    @core.mcp.custom_route("/pdf", methods=["GET"])
+    async def pdf(request):
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+        query = request.query_params
+        document_id, sig = query.get("d", ""), query.get("sig", "")
+        try:
+            revision, expiry = int(query.get("rev", "0")), int(query.get("exp", "0"))
+        except ValueError:
+            revision = expiry = 0
+        expected = _pdf_signature(core, document_id, revision, expiry)
+        if expiry < time.time() or not hmac.compare_digest(sig, expected):
+            return JSONResponse({"error": "LINK_EXPIRED_OR_INVALID"}, 403, headers)
+        row = core.DOCUMENT_STORE.load_revision(document_id, revision)
+        if row is None:
+            return JSONResponse({"error": "DOCUMENT_NOT_AVAILABLE"}, 404, headers)
+        try:
+            payload, _ = await asyncio.to_thread(render_pdf, bytes(row["bytes"]))
+        except RuntimeError as exc:
+            return JSONResponse({"error": str(exc)}, 422, headers)
+        headers["Content-Disposition"] = f'attachment; filename="{document_id}-r{revision}.pdf"'
+        return Response(payload, media_type="application/pdf", headers=headers)
 
 
 def _with_id(result: CallToolResult) -> CallToolResult:
@@ -138,7 +183,7 @@ def register_tools(app) -> None:
 
     @tool
     def hwpx_upload_link() -> dict:
-        """Get a one-time link where the person uploads their own .hwpx file."""
+        """Get a one-time link where the person uploads their own .hwpx or .hwp file."""
         core._caller_subject()
         nonce, expiry = secrets.token_urlsafe(18), int(time.time()) + UPLOAD_TTL_SECONDS
         return {
@@ -175,7 +220,7 @@ def register_tools(app) -> None:
         offset, limit = max(0, offset), max(1, min(limit, 200))
         return {
             "document_id": document_id, "revision": int(metadata["revision"]),
-            "filename": metadata.get("filename"), "paragraphs": rows[offset:offset + limit],
+            "filename": metadata.get("filename"), "converted_from": metadata.get("converted_from"), "paragraphs": rows[offset:offset + limit],
             "paragraph_total": len(rows), "tables": tables,
             "note": "null in a grid means the cell is covered by a merged cell.",
         }
@@ -189,21 +234,66 @@ def register_tools(app) -> None:
         - paragraph: {"at": addr, "text": s} | {"after": addr, "insert": s} | {"delete": addr}
         - table: {"table": addr, "row": 0, "col": 0, "text": s}
                  | {"table": addr, "add_row_after": 0} | {"table": addr, "delete_row": 0}
+        - memo: {"at": addr, "memo": "note for the author"}  (Hangul margin memo; use it
+          for doubtful facts, unverified citations or wording the author should check)
         Rows and columns count from 0. All edits in a call apply together or not at all.
         """
         if not edits:
             raise ValueError("EDITS_REQUIRED")
-        kinds = {"text" if "find" in e else "table" if "table" in e else "paragraph" for e in edits}
+        kinds = {"text" if "find" in e else "table" if "table" in e
+                 else "memo" if "memo" in e else "paragraph" for e in edits}
         if len(kinds) != 1:
-            raise ValueError("ONE_EDIT_KIND_PER_CALL: send text, paragraph and table edits separately")
+            raise ValueError("ONE_EDIT_KIND_PER_CALL: send text, paragraph, table and memo edits separately")
         kind = kinds.pop()
         if kind == "text":
             result = app.apply_inline_edits(document_id, revision, _find_replace(app, document_id, edits))
         elif kind == "table":
             result = app.apply_table_edits(document_id, revision, _table_ops(app, document_id, edits))
+        elif kind == "memo":
+            result = app.apply_annotation_apparatus(document_id, revision, [
+                {"op": "add_memo", "paragraph": e["at"], "text": e["memo"]} for e in edits])
         else:
             result = app.apply_edits(document_id, revision, [_paragraph_op(e) for e in edits])
         return _with_id(app._delivery_after_commit(document_id, result["revision_after"], 900, "hwpx_edit"))
+
+    def blanks_of(document_id: str):
+        metadata, path = app._owned_document(document_id)
+        blanks = find_blanks(app.build_table_map(path)["tables"],
+                             app.build_inline_map(path)["paragraphs"])
+        return int(metadata["revision"]), blanks
+
+    @tool
+    def hwpx_form(document_id: str) -> dict:
+        """List the blanks of a form (empty cells beside labels, "label:" lines,
+        {{placeholders}}, □ boxes). Fill them with hwpx_fill using these keys."""
+        revision, blanks = blanks_of(document_id)
+        return {"document_id": document_id, "revision": revision, "total": len(blanks),
+                "blanks": [{"key": b["key"], "kind": b["kind"],
+                            **({"near": b["near"]} if b.get("near") else {})} for b in blanks[:300]]}
+
+    @tool
+    def hwpx_fill(document_id: str, revision: int, values: dict):
+        """Write values into a form's blanks, keeping its formatting.
+
+        values maps a key from hwpx_form to text, or to true for a □ box.
+        """
+        current, blanks = blanks_of(document_id)
+        if revision != current:
+            raise ValueError(f"Stale revision: current is {current}")
+        inline, table = plan_fill(blanks, values)
+        if not inline and not table:
+            raise ValueError("NOTHING_TO_FILL")
+        latest = current
+        try:
+            if inline:
+                latest = app.apply_inline_edits(document_id, latest, inline)["revision_after"]
+            if table:
+                latest = app.apply_table_edits(document_id, latest, table)["revision_after"]
+        except Exception:
+            if latest != current:  # second step failed: undo the first
+                app.restore_document_revision(document_id, current, latest)
+            raise
+        return _with_id(app._delivery_after_commit(document_id, latest, 900, "hwpx_fill"))
 
     @tool
     def hwpx_preview(document_id: str, page: int = 1):
@@ -213,9 +303,18 @@ def register_tools(app) -> None:
         return [f"page {page}/{total}, revision {metadata['revision']}", Image(data=png, format="png")]
 
     @tool
-    def hwpx_download(document_id: str, revision: int = 0):
-        """Get a fresh download link (0 = latest revision)."""
-        app._owned_document(document_id)
+    def hwpx_download(document_id: str, revision: int = 0, format: str = "hwpx"):
+        """Get a fresh download link (0 = latest revision). format "pdf" gives an
+        image-based PDF for sharing or printing (approximate layout, up to 60 pages)."""
+        metadata, _ = app._owned_document(document_id)
+        if format == "pdf":
+            current, expiry = revision or int(metadata["revision"]), int(time.time()) + 900
+            url = (f"{core.PUBLIC_BASE_URL}/pdf?d={document_id}&rev={current}&exp={expiry}"
+                   f"&sig={_pdf_signature(core, document_id, current, expiry)}")
+            return {"download_url": url, "revision": current, "expires_at": core._utc_iso(expiry),
+                    "note": "Pages are images; text is not selectable. Hancom may break lines differently."}
+        if format != "hwpx":
+            raise ValueError('UNKNOWN_FORMAT: use "hwpx" or "pdf"')
         return _with_id(handoff(export_revision(core, document_id, 900, revision or None)))
 
     @tool
@@ -289,5 +388,6 @@ def apply_compact_surface(app) -> None:
     for tool in asyncio.run(mcp.list_tools()):
         mcp.remove_tool(tool.name)
     register_upload(app.core)
+    register_pdf(app.core)
     register_tools(app)
     mcp._lowlevel_server.instructions = INSTRUCTIONS

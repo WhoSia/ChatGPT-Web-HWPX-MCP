@@ -10,16 +10,17 @@ A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io
 
 ## Tools the deployed server lists
 
-The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees seven tools:
+The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees nine tools:
 
 | Tool | Does |
 | --- | --- |
 | `hwpx_create` | Markdown (headings, lists, tables, LaTeX math) to a new document |
-| `hwpx_upload_link` | One-time browser link for your own `.hwpx` (10 minutes, 8 MB) |
+| `hwpx_upload_link` | One-time browser link for your own `.hwpx` or `.hwp` (10 minutes, 8 MB); `.hwp` is converted |
 | `hwpx_read` | Paragraphs, equations and table grids with edit addresses |
-| `hwpx_edit` | Find/replace, paragraph or table edits, keeping the formatting |
+| `hwpx_edit` | Find/replace, paragraph, table or margin-memo edits, keeping the formatting |
+| `hwpx_form` / `hwpx_fill` | List a form's blanks (cells beside labels, `label:` lines, `{{name}}`, □) and fill them |
 | `hwpx_preview` | One page as a PNG (rhwp layout, not Hancom's) |
-| `hwpx_download` / `hwpx_restore` | Fresh link, or go back to an earlier revision |
+| `hwpx_download` / `hwpx_restore` | Fresh HWPX or image PDF link, or go back to an earlier revision |
 
 Without the variable the server lists every phase tool, as the rest of this README describes.
 

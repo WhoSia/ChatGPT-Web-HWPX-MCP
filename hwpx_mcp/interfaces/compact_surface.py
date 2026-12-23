@@ -236,7 +236,11 @@ def register_tools(app) -> None:
         - text: {"find": "old", "replace": "new", "all": false}  (also inside tables)
         - paragraph: {"at": addr, "text": s} | {"after": addr, "insert": s} | {"delete": addr}
         - table: {"table": addr, "row": 0, "col": 0, "text": s}
+                 | {"table": addr, "row": 0, "col": 0, "shade": "#D9D9D9"}
                  | {"table": addr, "add_row_after": 0} | {"table": addr, "delete_row": 0}
+                 | {"table": addr, "delete_column": 0}
+                 | {"table": addr, "merge": [[0, 0], [0, 2]]} | {"table": addr, "split": [0, 0]}
+                 | {"table": addr, "add_column_after": 0}  (one new column per call, alone)
         - memo: {"at": addr, "memo": "note for the author"}  (Hangul margin memo; use it
           for doubtful facts, unverified citations or wording the author should check)
         Rows and columns count from 0. All edits in a call apply together or not at all.
@@ -251,7 +255,13 @@ def register_tools(app) -> None:
         if kind == "text":
             result = app.apply_inline_edits(document_id, revision, _find_replace(app, document_id, edits))
         elif kind == "table":
-            result = app.apply_table_edits(document_id, revision, _table_ops(app, document_id, edits))
+            operations = _table_ops(app, document_id, edits)
+            if any(o["op"] == "insert_column_native_bounded" for o in operations):
+                if len(operations) != 1:
+                    raise ValueError("ADD_COLUMN_ALONE: send add_column_after as the only edit")
+                result = app.apply_advanced_table_edits(document_id, revision, operations)
+            else:
+                result = app.apply_table_edits(document_id, revision, operations)
         elif kind == "memo":
             result = app.apply_annotation_apparatus(document_id, revision, [
                 {"op": "add_memo", "paragraph": e["at"], "text": e["memo"]} for e in edits])
@@ -371,18 +381,40 @@ def _table_ops(app, document_id: str, edits: list[dict]) -> list[dict]:
         table = tables.get(edit["table"])
         if table is None:
             raise ValueError("UNKNOWN_TABLE: use an address from hwpx_read")
-        if "add_row_after" in edit:
-            operations.append({"op": "insert_row_by_clone", "table": edit["table"],
-                               "ref_row": edit["add_row_after"]})
-        elif "delete_row" in edit:
-            operations.append({"op": "delete_row", "table": edit["table"], "row": edit["delete_row"]})
-        else:
-            cell = next((c for c in table["cells"]
-                         if (c["row"], c["col"]) == (edit["row"], edit["col"])), None)
+
+        def cell_at(row, col, table=table):
+            cell = next((c for c in table["cells"] if (c["row"], c["col"]) == (row, col)), None)
             if cell is None:
-                raise ValueError(f"NO_CELL at row {edit['row']} col {edit['col']} (merged or out of range)")
-            operations.append({"op": "set_cell_text", "table": edit["table"],
-                               "cell": cell["locator"], "text": edit["text"]})
+                raise ValueError(f"NO_CELL at row {row} col {col} (merged or out of range)")
+            return cell["locator"]
+
+        base = {"table": edit["table"]}
+        if "add_row_after" in edit:
+            operations.append({**base, "op": "insert_row_by_clone", "ref_row": edit["add_row_after"]})
+        elif "delete_row" in edit:
+            operations.append({**base, "op": "delete_row", "row": edit["delete_row"]})
+        elif "delete_column" in edit:
+            operations.append({**base, "op": "delete_column", "col": edit["delete_column"]})
+        elif "add_column_after" in edit:
+            col = edit["add_column_after"]
+            anchor = next((c for c in table["cells"]
+                           if c["col"] == col and c["row_span"] == 1 and c["col_span"] == 1), None)
+            if anchor is None:
+                raise ValueError(f"NO_UNMERGED_CELL in column {col}")
+            operations.append({**base, "op": "insert_column_native_bounded",
+                               "cell": anchor["locator"], "direction": "RIGHT"})
+        elif "merge" in edit:
+            (top, left), (bottom, right) = edit["merge"]
+            operations.append({**base, "op": "merge_cells", "start_cell": cell_at(top, left),
+                               "end_cell": cell_at(bottom, right)})
+        elif "split" in edit:
+            operations.append({**base, "op": "split_merged_cell", "cell": cell_at(*edit["split"])})
+        elif "shade" in edit:
+            operations.append({**base, "op": "set_cell_shading",
+                               "cell": cell_at(edit["row"], edit["col"]), "color": edit["shade"]})
+        else:
+            operations.append({**base, "op": "set_cell_text",
+                               "cell": cell_at(edit["row"], edit["col"]), "text": edit["text"]})
     return operations
 
 

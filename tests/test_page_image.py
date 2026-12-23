@@ -4,7 +4,7 @@ import tempfile
 
 from hwpx import HwpxDocument
 
-from hwpx_mcp.render.page_image import PageRenderError, render_page_png, renderer_available
+from hwpx_mcp.render.page_image import _EQUATION_GLYPHS, PageRenderError, render_page_png, renderer_available
 
 
 @unittest.skipUnless(renderer_available(), "rhwp renderer not installed (npm install in rhwp_wasm)")
@@ -25,6 +25,11 @@ class PageImageTest(unittest.TestCase):
     def test_page_past_end_is_refused(self):
         with self.assertRaisesRegex(PageRenderError, "PAGE_OUT_OF_RANGE"):
             render_page_png(self._document(), page=9)
+
+
+class EquationGlyphTest(unittest.TestCase):
+    def test_private_use_equation_glyphs_become_readable(self):
+        self.assertEqual("\ue0ef\ue047\ue034\ue03d\ue000".translate(_EQUATION_GLYPHS), "k=10A")
 
 
 if __name__ == "__main__":

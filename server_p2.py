@@ -6385,7 +6385,9 @@ def create_and_deliver_document(plan: dict | None = None, filename: str = "docum
     )
 
 
-@core.mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+# Its own tool name: P4.25 registers "fill_template_and_deliver" first, which silently hid this one.
+@core.mcp.tool(name="fill_template_copy_and_deliver",
+               annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
 def fill_template_and_deliver(template_document_id: str, values: dict[str, str],
                               filename: str = "", request_id: str = "",
                               require_each: bool = True, require_unique: bool = False,

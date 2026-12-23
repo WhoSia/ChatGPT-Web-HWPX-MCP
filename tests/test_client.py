@@ -1564,7 +1564,7 @@ async def main() -> None:
                 "design_mode": "",
             })
             template_delivery = _payload(template_call)
-            filled_call = await client.call_tool("fill_template_and_deliver", {
+            filled_call = await client.call_tool("fill_template_copy_and_deliver", {
                 "template_document_id": template_delivery["document_id"],
                 "values": {"{{name}}": "김우준"},
                 "filename": "양식-완성.hwpx",

@@ -516,8 +516,8 @@ class MarkdownToNativePlanTests(unittest.TestCase):
         plan = markdown_to_rich_plan(sample)
         blocks = plan["sections"][0]["blocks"]
         self.assertEqual([b["type"] for b in blocks],
-                         ["heading", "paragraph", "list_item", "list_item", "table"])
-        self.assertEqual(blocks[0]["level"], 1)
+                         ["title", "paragraph", "list_item", "list_item", "table"])
+        self.assertNotIn("level", blocks[0])
         self.assertEqual(blocks[-1]["cells"][1], ["온도", "27"])
 
     def test_escaped_pipe_is_not_a_table_column_break(self):

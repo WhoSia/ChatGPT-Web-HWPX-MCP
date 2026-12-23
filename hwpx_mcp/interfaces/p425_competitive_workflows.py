@@ -12,17 +12,57 @@ from pathlib import Path
 import tempfile
 from mcp.types import CallToolResult
 
+from hwpx_mcp.equations.latex_to_eqedit import latex_to_eqedit
 from hwpx_mcp.orchestration.p337_product_workflow import (
     fill_template_atomic,
     plan_literal_placeholder_fill,
 )
 
 
+# Pandoc's rule: "$x$" is math, "$5 and $10" is not.
+_INLINE_MATH = re.compile(r"(?<![\\$])\$(?![\s$])((?:\\.|[^$\\])+?)(?<![\s\\])\$(?![\d$])")
+
+
+def _plain(text: str) -> str:
+    """Drop Markdown markers that would otherwise appear literally in the document."""
+    text = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"\1", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1 (\2)", text)
+
+
+def _converts(latex: str) -> bool:
+    try:
+        latex_to_eqedit(latex)
+    except ValueError:
+        return False
+    return True
+
+
+def _paragraph_block(text: str) -> dict:
+    """A paragraph, with any inline $math$ as native equation objects."""
+    parts, last = [], 0
+    for match in _INLINE_MATH.finditer(text):
+        if not _converts(match.group(1)):
+            continue  # keep unsupported LaTeX visible rather than losing it
+        if match.start() > last:
+            parts.append({"text": _plain(text[last:match.start()])})
+        parts.append({"latex": match.group(1)})
+        last = match.end()
+    if not parts:
+        return {"type": "paragraph", "text": _plain(text)}
+    if last < len(text):
+        parts.append({"text": _plain(text[last:])})
+    if len(parts) > 64:
+        return {"type": "paragraph", "text": _plain(text)}
+    return {"type": "equation_line", "parts": parts}
+
+
 def markdown_to_rich_plan(markdown: str) -> dict:
     """Compile Markdown headings, lists and simple pipe tables to P3.38.
 
-    Inline formatting/HTML/media are preserved only as literal text.
-    This is a supported subset rather than a round-trip Markdown parser.
+    A leading "# " line is the document title. Bold, code and link markers
+    are removed, $math$ and $$math$$ become native equations; other
+    HTML/media stay literal text. This is a supported subset rather than a round-trip Markdown parser.
     """
     if not isinstance(markdown, str) or not markdown.strip():
         raise ValueError("MARKDOWN_TEXT_REQUIRED")
@@ -50,10 +90,24 @@ def markdown_to_rich_plan(markdown: str) -> dict:
         if not line.strip():
             i += 1
             continue
+        display = re.match(r"^\s*\$\$(.*)$", line)
+        if display:
+            body, j = [display.group(1)], i
+            while not body[-1].rstrip().endswith("$$") and j + 1 < len(lines):
+                j += 1
+                body.append(lines[j])
+            latex = " ".join(part.strip() for part in body).strip()
+            if latex.endswith("$$") and _converts(latex[:-2].strip()):
+                blocks.append({"type": "equation", "latex": latex[:-2].strip()})
+                i = j + 1
+                continue
         heading = re.match(r"^(#{1,6})\s+(.+)$", line)
         if heading:
-            blocks.append({"type": "heading", "level": len(heading.group(1)),
-                           "text": heading.group(2).strip()})
+            level, text = len(heading.group(1)), _plain(heading.group(2).strip())
+            if level == 1 and not blocks:
+                blocks.append({"type": "title", "text": text})
+            else:
+                blocks.append({"type": "heading", "level": level, "text": text})
             i += 1
             continue
         entry = re.match(r"^(\s{0,6})([-*+]|\d+[.)])\s+(.+)$", line)
@@ -62,18 +116,18 @@ def markdown_to_rich_plan(markdown: str) -> dict:
             blocks.append({"type": "list_item",
                            "kind": "number" if marker[0].isdigit() else "bullet",
                            "level": min(3, len(indent) // 2 + 1),
-                           "text": value.strip()})
+                           "text": _plain(value.strip())})
             i += 1
             continue
         if line.strip().startswith("|") and i + 1 < len(lines) and separator(lines[i + 1]):
-            header = cells(line)
+            header = [_plain(cell) for cell in cells(line)]
             width = len(header)
             if not 1 <= width <= 100 or len(cells(lines[i + 1])) != width:
                 raise ValueError("MARKDOWN_TABLE_WIDTH_INVALID")
             rows = [header]
             i += 2
             while i < len(lines) and lines[i].strip().startswith("|"):
-                row = cells(lines[i])
+                row = [_plain(cell) for cell in cells(lines[i])]
                 if len(row) != width:
                     raise ValueError("MARKDOWN_TABLE_ROW_WIDTH_MISMATCH")
                 rows.append(row)
@@ -83,12 +137,12 @@ def markdown_to_rich_plan(markdown: str) -> dict:
             blocks.append({"type": "table", "rows": len(rows),
                            "cols": width, "cells": rows})
             continue
-        paragraph = [line.strip()]
+        paragraph = [re.sub(r"^\s*>\s?", "", line).strip()]
         i += 1
         while i < len(lines) and lines[i].strip() and not special(lines[i]):
-            paragraph.append(lines[i].strip())
+            paragraph.append(re.sub(r"^\s*>\s?", "", lines[i]).strip())
             i += 1
-        blocks.append({"type": "paragraph", "text": "\n".join(paragraph)})
+        blocks.append(_paragraph_block("\n".join(paragraph)))
     if not blocks:
         raise ValueError("MARKDOWN_NO_BLOCKS")
     return {"sections": [{"blocks": blocks}], "preset": "polished-report"}

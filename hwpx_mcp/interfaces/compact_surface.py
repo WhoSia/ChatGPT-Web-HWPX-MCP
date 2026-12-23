@@ -30,10 +30,13 @@ UPLOAD_TTL_SECONDS = 600
 
 INSTRUCTIONS = (
     "Korean Hangul (HWPX) documents. New document: hwpx_create from Markdown. "
-    "Existing file: hwpx_upload_link, give the person the link, they reply with the "
-    "document_id. Then hwpx_read, hwpx_edit (keeps the original formatting), or "
-    "hwpx_form + hwpx_fill for blank forms, and "
-    "hwpx_preview to check the page before handing over the download link."
+    "Existing .hwpx or .hwp: hwpx_upload_link, give the person the link, they reply with "
+    "the document_id. Then hwpx_read, hwpx_edit (keeps the original formatting), or "
+    "hwpx_form + hwpx_fill for blank forms. Check hwpx_preview before handing over the "
+    "download link, and say it is an approximation of Hancom's layout.\n"
+    "Writing rules: put math in $...$ or $$...$$ as LaTeX, never as typed symbols. Keep "
+    "hedging and notes to the author out of the body. Never cite a page number or source "
+    "detail you have not actually read. Flag anything unverified with a memo edit."
 )
 
 _UPLOAD_PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">

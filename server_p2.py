@@ -7633,17 +7633,13 @@ register_host_review_route(core, host_factory=_p418_trusted_review_host_factory)
 
 
 if __name__ == "__main__":
-    host = os.environ.get("MCP_HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", os.environ.get("MCP_PORT", "8000")))
-    path = os.environ.get("MCP_PATH", "/mcp")
+    from hwpx_mcp.security.connector_http import run_streamable_http
+
     if os.environ.get("HWPX_SURFACE") == "compact":
         apply_compact_surface(sys.modules[__name__])
-    core.mcp.run(
-        "streamable-http",
-        host=host,
-        port=port,
-        streamable_http_path=path,
-        stateless_http=True,
-        json_response=True,
+    run_streamable_http(
+        core.mcp,
+        diagnose_token=core.OAUTH_PROVIDER.diagnose_access_token,
+        public_host=core._public_host(),
         transport_security=core._transport_security(),
     )

@@ -23,6 +23,8 @@ from mcp.server import MCPServer
 from mcp.types import CallToolResult
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.transport_security import TransportSecuritySettings
+
+from hwpx_mcp.security.connector_http import build_transport_security, run_streamable_http
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
 from hwpx_mcp.security.auth_store import DurableOAuthStore
@@ -733,6 +735,60 @@ def delete_document(document_id: str) -> dict:
     return {"ok": True, "document_id": document_id, "deleted": removed}
 
 
+_APPROVE_STYLE = (
+    "body{font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;"
+    "max-width:34rem;margin:3rem auto;padding:0 1.2rem;line-height:1.55;color:#1d1d1f}"
+    "h1{font-size:1.35rem}.box{border:1px solid #d2d2d7;border-radius:12px;padding:1rem 1.2rem;margin:1rem 0}"
+    "label{display:block;margin:.8rem 0 .3rem}input[type=password]{width:100%;font-size:1rem;padding:.55rem;"
+    "border:1px solid #b0b0b5;border-radius:8px;box-sizing:border-box}button{font-size:1rem;padding:.55rem 1.1rem;"
+    "border-radius:8px;border:1px solid #888;margin:.8rem .5rem 0 0;cursor:pointer}"
+    "button.primary{background:#0a66ff;color:#fff;border-color:#0a66ff}.muted{color:#6e6e73;font-size:.92rem}"
+)
+
+
+def _approve_page(title: str, body: str, status_code: int, headers: dict) -> HTMLResponse:
+    page = (
+        "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        f"<title>{html.escape(title)}</title><style>{_APPROVE_STYLE}</style></head><body><main>{body}</main></body></html>"
+    )
+    return HTMLResponse(page, status_code=status_code, headers=headers)
+
+
+def _approve_form(request_id: str, view: dict, note: str = "") -> str:
+    safe_request = html.escape(request_id, quote=True)
+    client = html.escape(str(view.get("client_name") or "MCP client"))
+    redirect_host = html.escape(str(view.get("redirect_host") or "?"))
+    minutes = max(1, int(view.get("expires_in") or 0) // 60) if view.get("expires_in") else None
+    expiry = f"<p class=\"muted\">이 요청은 약 {minutes}분 동안 유효합니다.</p>" if minutes else ""
+    note_html = f"<p><strong>{html.escape(note)}</strong></p>" if note else ""
+    return (
+        "<h1>한글 문서(HWPX) 커넥터 연결 승인</h1>"
+        f"{note_html}"
+        "<div class=\"box\">"
+        f"<p><strong>{client}</strong> 이(가) 이 서버의 HWPX 문서 도구(만들기·읽기·고치기·내려받기)를 쓰도록 허락을 요청합니다.</p>"
+        f"<p class=\"muted\">승인하면 브라우저가 <strong>{redirect_host}</strong> 로 돌아갑니다. 이 주소가 쓰고 있는 앱(Claude는 claude.ai, ChatGPT는 chatgpt.com)이 아니면 거부하세요.</p>"
+        f"{expiry}"
+        "</div>"
+        "<form method=\"post\" action=\"/oauth/approve\" autocomplete=\"off\" "
+        "onsubmit=\"if(this.dataset.sent){return false}this.dataset.sent=1;return true\">"
+        f"<input type=\"hidden\" name=\"request\" value=\"{safe_request}\">"
+        "<label for=\"pp\">승인 비밀번호 (Authorization passphrase)</label>"
+        "<input id=\"pp\" type=\"password\" name=\"passphrase\" minlength=\"12\" required autofocus>"
+        "<button class=\"primary\" type=\"submit\" name=\"decision\" value=\"approve\">승인 (Authorize)</button>"
+        "<button type=\"submit\" name=\"decision\" value=\"deny\" formnovalidate>거부 (Deny)</button>"
+        "</form>"
+        "<p class=\"muted\">승인 뒤에는 이 창이 자동으로 닫히거나 앱으로 돌아갑니다. 연결 버튼을 여러 번 누르지 말고, 가장 최근에 열린 승인 창에서만 승인하세요.</p>"
+    )
+
+
+_EXPIRED_BODY = (
+    "<h1>승인 요청이 만료되었거나 이미 처리되었습니다</h1>"
+    "<p>Claude(또는 ChatGPT)의 커넥터 설정으로 돌아가 <strong>연결</strong>을 한 번만 다시 누르고, 새로 열린 창에서 승인하세요.</p>"
+    "<p class=\"muted\">Authorization request expired or already used. Return to your AI app and reconnect once.</p>"
+)
+
+
 @mcp.custom_route("/oauth/approve", methods=["GET", "POST"])
 async def oauth_approve(request):
     headers = {
@@ -740,17 +796,25 @@ async def oauth_approve(request):
         "Pragma": "no-cache",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
     }
     if request.method == "GET":
         request_id = request.query_params.get("request", "")
-        status = await asyncio.to_thread(OAUTH_PROVIDER.approval_status, request_id)
+        view = await asyncio.to_thread(OAUTH_PROVIDER.approval_view, request_id)
+        status = view.get("status")
         if status == "missing":
-            return HTMLResponse("<h1>Authorization request expired</h1><p>Return to your AI app and reconnect.</p>", status_code=410, headers=headers)
+            return _approve_page("승인 요청 만료", _EXPIRED_BODY, 410, headers)
         if status == "unconfigured":
-            return HTMLResponse("<h1>OAuth not configured</h1><p>Set P11_OAUTH_PASSPHRASE on the server, then reconnect.</p>", status_code=503, headers=headers)
-        safe_request = html.escape(request_id, quote=True)
-        body = f"""<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Authorize HWPX MCP</title></head><body><main><h1>Authorize ChatGPT Web HWPX MCP</h1><p>This grants the connecting MCP client permission to create, ingest, inspect, export, and delete bounded HWPX documents.</p><form method=\"post\" action=\"/oauth/approve\" autocomplete=\"off\"><input type=\"hidden\" name=\"request\" value=\"{safe_request}\"><label>Authorization passphrase <input type=\"password\" name=\"passphrase\" required minlength=\"12\" autofocus></label><button type=\"submit\" name=\"decision\" value=\"approve\">Authorize</button><button type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></form></main></body></html>"""
-        return HTMLResponse(body, headers=headers)
+            return _approve_page(
+                "OAuth not configured",
+                "<h1>OAuth 승인 비밀번호가 서버에 설정되지 않았습니다</h1><p>Set P11_OAUTH_PASSPHRASE (12자 이상) on the server, then reconnect.</p>",
+                503,
+                headers,
+            )
+        note = ""
+        if status == "approved":
+            note = "이미 승인한 요청입니다. 앱으로 돌아가지 않았다면 비밀번호를 다시 넣고 승인을 누르세요."
+        return _approve_page("HWPX 커넥터 승인", _approve_form(request_id, view, note), 200, headers)
 
     body = (await request.body()).decode("utf-8", errors="replace")
     form = parse_qs(body, keep_blank_values=True)
@@ -759,12 +823,20 @@ async def oauth_approve(request):
     if decision == "deny":
         redirect = await asyncio.to_thread(OAUTH_PROVIDER.deny, request_id)
         if redirect is None:
-            return HTMLResponse("<h1>Authorization request expired</h1>", status_code=410, headers=headers)
+            return _approve_page("승인 요청 만료", _EXPIRED_BODY, 410, headers)
         return RedirectResponse(redirect, status_code=303, headers=headers)
     supplied = form.get("passphrase", [""])[0]
     ok, result = await asyncio.to_thread(OAUTH_PROVIDER.approve, request_id, supplied)
     if not ok:
-        return HTMLResponse(f"<h1>Authorization failed</h1><p>{html.escape(result)}</p><p>Return to your AI app and retry authorization.</p>", status_code=401, headers=headers)
+        view = await asyncio.to_thread(OAUTH_PROVIDER.approval_view, request_id)
+        if view.get("status") in ("ready", "approved"):
+            return _approve_page(
+                "승인 실패",
+                _approve_form(request_id, view, f"승인하지 못했습니다: {result} 비밀번호를 확인하고 다시 시도하세요."),
+                401,
+                headers,
+            )
+        return _approve_page("승인 실패", _EXPIRED_BODY, 401, headers)
     return RedirectResponse(result, status_code=303, headers=headers)
 
 
@@ -899,18 +971,29 @@ async def health(_request):
     )
 
 
+def _public_host() -> str:
+    return (os.environ.get("MCP_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").strip()
+
+
 def _transport_security() -> TransportSecuritySettings:
-    public_host = (os.environ.get("MCP_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").strip()
-    if public_host:
-        return TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=[public_host, f"{public_host}:*"],
-            allowed_origins=[f"https://{public_host}"],
-        )
-    return TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"],
-        allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+    # Hosted AI clients (claude.ai, chatgpt.com) are accepted when they send an
+    # Origin; bearer auth still guards every request.
+    return build_transport_security(_public_host())
+
+
+@mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET", "OPTIONS"])
+async def protected_resource_metadata_root(_request):
+    # RFC 9728 path form (/.well-known/oauth-protected-resource/mcp) is served by
+    # the SDK. Claude probes the root form too when it cannot use the
+    # WWW-Authenticate pointer, so answer it with the same document.
+    return JSONResponse(
+        {
+            "resource": MCP_RESOURCE_URL,
+            "authorization_servers": [PUBLIC_BASE_URL],
+            "scopes_supported": [HWPX_SCOPE, "offline_access"],
+            "bearer_methods_supported": ["header"],
+        },
+        headers={"Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*"},
     )
 
 
@@ -934,15 +1017,9 @@ register_table_layout_tools(_p425_sys.modules[__name__])
 
 
 if __name__ == "__main__":
-    host = os.environ.get("MCP_HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", os.environ.get("MCP_PORT", "8000")))
-    path = os.environ.get("MCP_PATH", "/mcp")
-    mcp.run(
-        "streamable-http",
-        host=host,
-        port=port,
-        streamable_http_path=path,
-        stateless_http=True,
-        json_response=True,
+    run_streamable_http(
+        mcp,
+        diagnose_token=OAUTH_PROVIDER.diagnose_access_token,
+        public_host=_public_host(),
         transport_security=_transport_security(),
     )

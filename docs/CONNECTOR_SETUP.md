@@ -30,17 +30,22 @@
 - **승인 비밀번호**: 최초 승인 페이지에서 서버의 `P11_OAUTH_PASSPHRASE` 값을 한 번 입력합니다.
 - **문서 보관**: 무료 인스턴스 기본 `P1_DOC_TTL_SECONDS=1800`(30분) 뒤 문서·다운로드 링크가 만료됩니다.
 
-> 참고: 경로 없는 `GET /.well-known/oauth-protected-resource` 는 404가 정상입니다. 401 챌린지와 공식 검증 스크립트는 경로형(`.../mcp`)을 사용합니다.
+> 참고: 경로 없는 `GET /.well-known/oauth-protected-resource` 도 같은 문서를 돌려줍니다. Claude는 401의 `resource_metadata` 를 쓰지 못하면 경로형 다음으로 이 주소를 찾습니다(12/24 로그에서 실제로 요청함).
 
 ---
 
 ## 2. Claude 커스텀 커넥터 연결
 
-1. claude.ai(또는 Claude 앱) → **설정 → 커넥터 → 사용자 지정 커넥터 추가**.
-2. 이름(예: `HWPX 문서`)과 URL `https://chatgpt-web-hwpx-mcp-p0.onrender.com/mcp` 를 입력합니다.
-3. Claude가 엔드포인트의 OAuth 메타데이터를 읽어 브라우저 승인 창을 엽니다.
-4. 서버의 `P11_OAUTH_PASSPHRASE` 를 입력하고 **승인**을 누릅니다.
-5. 대화에서 **+ → 커넥터 → HWPX 문서** 를 켜고 요청합니다. 예: "이 양식 채워 줘" + 파일 업로드 링크 응답.
+Claude의 커넥터 서버는 발견(`/.well-known/...`)·등록(`/register`)·토큰(`/token`) 응답을 **10초**, 리프레시를 **30초**까지만 기다립니다. 무료 Render 인스턴스는 15분 동안 외부 요청이 없으면 잠들고, 깨어나는 데 30~60초가 걸립니다. 그래서 잠든 서버에 바로 **연결**을 누르면 "MCP 서버에 연결할 수 없음" 또는 "인증 실패"가 납니다.
+
+1. 브라우저에서 `https://chatgpt-web-hwpx-mcp-p0.onrender.com/health` 를 열고 JSON(`"status": "ok"`)이 보일 때까지 기다립니다. 이것이 서버를 깨우는 단계입니다.
+2. claude.ai(또는 Claude 앱) → **설정 → 커넥터 → 사용자 지정 커넥터 추가**. 이미 추가돼 있으면 그 커넥터의 **연결 끊기** 후 다시 **연결**.
+3. 이름(예: `HWPX 문서`)과 URL `https://chatgpt-web-hwpx-mcp-p0.onrender.com/mcp` 를 입력합니다 (끝 `/` 없이).
+4. **연결은 한 번만** 누릅니다. 창이 늦게 떠도 다시 누르지 마세요. 두 번 누르면 승인 요청이 두 개 생기고, 앞의 것을 승인하면 Claude가 그 결과를 버립니다.
+5. 열린 승인 창에 "승인하면 브라우저가 **claude.ai** 로 돌아갑니다"가 보이는지 확인하고, `P11_OAUTH_PASSPHRASE` 를 넣어 **승인**합니다. 비밀번호는 미리 복사해 두세요 (Claude 쪽 대기 시간이 깁니다).
+6. 대화에서 **+ → 커넥터 → HWPX 문서** 를 켜고 요청합니다. 예: "이 양식 채워 줘" + 파일 업로드 링크 응답.
+
+승인 직후 창이 Claude로 돌아가지 않았다면, 같은 승인 창에서 비밀번호를 다시 넣고 승인하면 같은 일회용 코드로 다시 돌려보냅니다(5분 안).
 
 Claude Code / Claude Desktop(로컬 stdio)은 [5장](#5-로컬에서-실행하기)을 보세요.
 
@@ -63,6 +68,9 @@ Claude Code / Claude Desktop(로컬 stdio)은 [5장](#5-로컬에서-실행하�
 | --- | --- | --- |
 | 연결 직후 `401 invalid_token` | 액세스 토큰(60분) 만료 후 리프레시 실패 | 커넥터를 **다시 연결**(재승인). 재승인 직후 새로고침하면 정상 |
 | 승인 버튼을 누른 뒤 "서버에 연결할 수 없음" | Render 무료 인스턴스 슬립/콜드 스타트 | 30~60초 뒤 다시 시도. `curl -s https://chatgpt-web-hwpx-mcp-p0.onrender.com/health` 로 기상 확인 |
+| Claude에서 "Couldn't reach the MCP server" / "Authorization ... failed" | 서버가 잠든 상태에서 연결(Claude는 10초만 기다림) | `/health` 를 먼저 열어 깨운 뒤 연결을 한 번만 누르기 |
+| 한동안 잘 되다가 갑자기 다시 연결하라고 함 | 리프레시 토큰이 동시에 두 번 쓰여 거절된 경우(2026-12-24 이전 서버) | 지금 서버는 120초 안의 재시도에 같은 토큰을 돌려줌. 이미 끊긴 연결은 **연결 끊기 → 연결**로 한 번 다시 승인 |
+| 승인했는데 Claude가 계속 "연결" 버튼을 보여 줌 | 연결을 두 번 눌러 생긴 앞쪽 요청을 승인함, 또는 승인 창이 Claude로 돌아가지 못함 | 연결 끊기 → 연결 한 번 → 가장 최근 창에서 승인 |
 | 승인 링크가 "만료됨" | 대기 중 승인은 15분 유효 | 커넥터에서 연결을 다시 시작 |
 | 승인은 됐는데 도구 목록이 비어 있음 | 호스트가 연결 시점의 도구 목록을 캐시 | 커넥터 삭제 후 다시 추가. 대화 화면 새로고침 |
 | URL을 넣자마자 "지원하지 않는 서버" | URL 끝 슬래시·경로 오타 | 정확히 `…/mcp` (끝 `/` 없음)인지 확인 |
@@ -71,6 +79,17 @@ Claude Code / Claude Desktop(로컬 stdio)은 [5장](#5-로컬에서-실행하�
 | 업로드 링크가 403 | 링크 유효 10분 만료 또는 이미 사용 | `hwpx_upload_link` 다시 호출 |
 | 업로드가 422 | 8MB 초과·암호/배포용 `.hwp`·HWPX 형식 오류 | 한글에서 `.hwpx`로 저장 후 재시도 |
 | 배포 직후 갑자기 401/404 | 배포 중 재시작 | 1분 뒤 재시도. `…/health` 의 `release_commit` 확인 |
+
+서버 로그(Render → Logs)에서 `connector` 로 시작하는 줄이 커넥터 요청 한 건입니다. 비밀값은 남기지 않고 원인만 남깁니다.
+
+```text
+connector POST /token status=400 ms=812 grant=refresh_token client=532ad6ae-f6c ua="..."
+connector POST /mcp status=401 ms=35 mcp=2025-06-18 tok=5a5d026b64 why=revoked ua="..."
+```
+
+- `why=missing|expired|revoked|wrong_resource` : 거절된 액세스 토큰의 실제 이유.
+- `ms=` 가 8000 이상이거나 `status=none` 이면 호스트(Claude 10초 제한)가 먼저 끊었을 가능성이 큽니다.
+- `tok=` 은 토큰 자체가 아니라 SHA-256 앞 10자리라서 같은 토큰을 줄끼리 맞춰 볼 때만 씁니다.
 
 서버 상태 확인:
 

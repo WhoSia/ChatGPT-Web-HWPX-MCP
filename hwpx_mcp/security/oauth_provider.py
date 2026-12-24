@@ -5,7 +5,7 @@ import os
 import secrets
 import time
 from dataclasses import dataclass
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from hwpx_mcp.security.auth_store import DurableOAuthStore
 from mcp.server.auth.provider import (
@@ -48,6 +48,13 @@ AUTH_CODE_TTL_SECONDS = 300
 MAX_APPROVAL_ATTEMPTS = 5
 
 
+def _host_of(url: str) -> str:
+    try:
+        return urlparse(url).hostname or ""
+    except ValueError:
+        return ""
+
+
 @dataclass
 class PendingAuthorization:
     client_id: str
@@ -74,6 +81,10 @@ class SingleUserOAuthProvider(
         self.passphrase = passphrase
         self.store = store
         self._last_cleanup = float("-inf")
+        # request_id -> (redirect_url, expires_at). A browser that loses the
+        # 303 to the client's callback (closed popup, flaky network, double
+        # submit) can resubmit and receive the same, still single-use code.
+        self._recent_approvals: dict[str, tuple[str, float]] = {}
 
     @property
     def configured(self) -> bool:
@@ -140,10 +151,43 @@ class SingleUserOAuthProvider(
             return "unconfigured"
         return "ready"
 
+    def approval_view(self, request_id: str) -> dict:
+        """What the consent page shows: who is asking and where the browser returns."""
+        self._cleanup()
+        recent = self._recent_approval(request_id)
+        if recent is not None:
+            return {"status": "approved", "redirect_host": _host_of(recent)}
+        pending: PendingAuthorization | None = self.store.get("pending", request_id)
+        if pending is None:
+            return {"status": "missing"}
+        if not self.configured:
+            return {"status": "unconfigured"}
+        client = self.store.get("client", pending.client_id)
+        name = str(getattr(client, "client_name", "") or "").strip() if client is not None else ""
+        return {
+            "status": "ready",
+            "client_name": name[:80] or "MCP client",
+            "redirect_host": _host_of(str(pending.params.redirect_uri)),
+            "expires_in": max(0, int(pending.expires_at - time.time())),
+        }
+
+    def _recent_approval(self, request_id: str) -> str | None:
+        now = time.time()
+        for key, (_url, expires_at) in list(self._recent_approvals.items()):
+            if expires_at <= now:
+                self._recent_approvals.pop(key, None)
+        entry = self._recent_approvals.get(request_id)
+        return entry[0] if entry else None
+
     def approve(self, request_id: str, supplied_passphrase: str) -> tuple[bool, str]:
         self._cleanup()
         pending: PendingAuthorization | None = self.store.get("pending", request_id)
         if pending is None:
+            recent = self._recent_approval(request_id)
+            if recent is not None and self.configured and secrets.compare_digest(
+                supplied_passphrase, self.passphrase
+            ):
+                return True, recent
             return False, "Authorization request expired or is unknown."
         if not self.configured:
             return False, "P11_OAUTH_PASSPHRASE is not configured with at least 12 characters."
@@ -189,11 +233,13 @@ class SingleUserOAuthProvider(
             expires_at=code.expires_at,
         )
         self.store.delete("pending", request_id)
-        return True, construct_redirect_uri(
+        redirect = construct_redirect_uri(
             str(params.redirect_uri),
             code=code.code,
             state=params.state,
         )
+        self._recent_approvals[request_id] = (redirect, time.time() + AUTH_CODE_TTL_SECONDS)
+        return True, redirect
 
     def deny(self, request_id: str) -> str | None:
         self._cleanup()
@@ -290,6 +336,25 @@ class SingleUserOAuthProvider(
     async def load_access_token(self, token: str) -> AccessToken | None:
         await self._store_call(self._cleanup)
         return await self._store_call(self.store.get, "access", token)
+
+    async def diagnose_access_token(self, token: str) -> str:
+        """Why a bearer was refused, for the connector log (never the token itself)."""
+        inspect = getattr(self.store, "inspect", None)
+        if not callable(inspect):
+            return "unknown"
+        state = await self._store_call(inspect, "access", token)
+        if state != "active":
+            return state
+        access: AccessToken | None = await self._store_call(self.store.get, "access", token)
+        if access is None:
+            return "missing"
+        if access.expires_at and access.expires_at < int(time.time()):
+            return "expired"
+        if str(access.resource or "").rstrip("/").lower() != self.resource_url.rstrip("/").lower():
+            return "wrong_resource"
+        if HWPX_SCOPE not in (access.scopes or []):
+            return "missing_scope"
+        return "active"
 
     async def load_refresh_token(
         self, client: OAuthClientInformationFull, refresh_token: str

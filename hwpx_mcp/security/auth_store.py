@@ -63,6 +63,12 @@ class DurableOAuthStore:
                 kwargs={"autocommit": True, "connect_timeout": connect_timeout},
                 open=False,
                 name="hwpx-oauth-pool",
+                # Hosted Postgres (and NAT in between) silently drops idle
+                # connections. Checking on checkout costs one round trip and
+                # turns a dead socket into a fresh connection instead of a 500
+                # on /token, which a connector host reports as a failed sign-in.
+                check=getattr(ConnectionPool, "check_connection", None),
+                max_idle=240.0,
             )
             self._pool.open(wait=False)
             self._owns_pool = True
@@ -230,6 +236,31 @@ class DurableOAuthStore:
             )
             row = cur.fetchone()
         return None if row is None else self._open(row[0])
+
+    def inspect(self, kind: str, key: str) -> str:
+        """Diagnostic state of one row: ``active``, ``expired``, ``revoked`` or ``missing``.
+
+        Used only to explain a refused bearer in the connector log; it never
+        returns the payload.
+        """
+        with self._connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT revoked_at IS NOT NULL,
+                       expires_at IS NOT NULL AND expires_at <= NOW()
+                FROM hwpx_oauth_state
+                WHERE kind = %s AND key_hash = %s
+                """,
+                (kind, self._fingerprint(kind, key)),
+            )
+            row = cur.fetchone()
+        if row is None:
+            return "missing"
+        if bool(row[0]):
+            return "revoked"
+        if bool(row[1]):
+            return "expired"
+        return "active"
 
     def get_refresh_for_exchange(self, key: str) -> Any | None:
         """Load an active refresh token, or a rotated one still inside its grace window.

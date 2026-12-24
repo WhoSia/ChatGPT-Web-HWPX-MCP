@@ -43,6 +43,17 @@ class InMemoryOAuthStore:
                 return None
             return row["obj"]
 
+    def inspect(self, kind, key):
+        with self._lock:
+            row = self.rows.get((kind, key))
+            if row is None:
+                return "missing"
+            if row["revoked_at"] is not None:
+                return "revoked"
+            if row["expires_at"] is not None and row["expires_at"] <= self._clock():
+                return "expired"
+            return "active"
+
     def get_refresh_for_exchange(self, key):
         with self._lock:
             row = self.rows.get(("refresh", key))

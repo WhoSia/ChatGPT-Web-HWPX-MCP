@@ -439,6 +439,58 @@ def _table_ops(app, document_id: str, edits: list[dict]) -> list[dict]:
     return operations
 
 
+# (title shown in the host's tool list, read_only, idempotent). Every tool works
+# on the caller's own documents (openWorldHint false), and no edit is
+# destructive: each one makes a new revision that hwpx_restore can undo.
+TOOL_DISPLAY = {
+    "hwpx_create": ("한글 문서 새로 만들기", False, False),
+    "hwpx_upload_link": ("내 HWPX·HWP 파일 올릴 링크 받기", False, False),
+    "hwpx_read": ("문서 읽기", True, True),
+    "hwpx_edit": ("문서 고치기", False, False),
+    "hwpx_form": ("양식 빈칸 찾기", True, True),
+    "hwpx_fill": ("양식 빈칸 채우기", False, False),
+    "hwpx_preview": ("쪽 미리보기 (PNG)", True, True),
+    "hwpx_download": ("내려받기 링크 (HWPX·PDF)", True, True),
+    "hwpx_restore": ("이전 판으로 되돌리기", False, False),
+    "hwpx_outline": ("개요·목차 보기", True, True),
+    "hwpx_find": ("문서에서 찾기", True, True),
+    "hwpx_form_schema": ("양식 항목과 형식 알아보기", True, True),
+    "hwpx_fill_form": ("양식 검사 후 한 번에 채우기", False, False),
+    "hwpx_patch": ("여러 수정 미리보기·한 번에 적용", False, False),
+    "hwpx_lint": ("문서 점검 (빈칸·날짜·오타)", False, True),
+    "hwpx_compare": ("두 문서 비교", True, True),
+    "hwpx_table": ("표 다루기 (합계·정렬·채우기)", False, False),
+    "hwpx_extract": ("여러 문서에서 값 뽑기", True, True),
+}
+
+
+def annotate_tools(mcp) -> list[str]:
+    """Give each served tool a readable title and MCP behaviour hints.
+
+    Hosts use the hints: Claude and ChatGPT group or auto-allow read-only
+    tools and ask before tools that change something. Returns tool names
+    that have no entry, so a new tool cannot ship without one unnoticed.
+    """
+    from mcp.types import ToolAnnotations
+
+    missing = []
+    for tool in mcp._tool_manager.list_tools():
+        entry = TOOL_DISPLAY.get(tool.name)
+        if entry is None:
+            missing.append(tool.name)
+            continue
+        title, read_only, idempotent = entry
+        tool.title = title
+        tool.annotations = ToolAnnotations(
+            title=title,
+            read_only_hint=read_only,
+            destructive_hint=False,
+            idempotent_hint=idempotent,
+            open_world_hint=False,
+        )
+    return missing
+
+
 def apply_compact_surface(app) -> None:
     mcp = app.core.mcp
     for tool in asyncio.run(mcp.list_tools()):
@@ -450,4 +502,5 @@ def apply_compact_surface(app) -> None:
 
     register_agentic_tools(app)
     register_agentic_prompts(mcp)
+    annotate_tools(mcp)
     mcp._lowlevel_server.instructions = INSTRUCTIONS

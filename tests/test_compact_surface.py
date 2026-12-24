@@ -38,5 +38,36 @@ class ParagraphEditTest(unittest.TestCase):
         self.assertEqual(surface._paragraph_op({"at": "p1", "text": "x"})["op"], "replace_paragraph_text")
 
 
+class ToolDisplayTest(unittest.TestCase):
+    def test_every_hint_is_set_and_unknown_tools_are_reported(self):
+        from mcp.server import MCPServer
+
+        server = MCPServer("t")
+
+        @server.tool()
+        def hwpx_read(document_id: str) -> str:
+            return document_id
+
+        @server.tool()
+        def hwpx_edit(document_id: str) -> str:
+            return document_id
+
+        @server.tool()
+        def something_new() -> str:
+            return ""
+
+        self.assertEqual(surface.annotate_tools(server), ["something_new"])
+        read = server._tool_manager.get_tool("hwpx_read")
+        edit = server._tool_manager.get_tool("hwpx_edit")
+        self.assertTrue(read.annotations.read_only_hint)
+        self.assertFalse(edit.annotations.read_only_hint)
+        self.assertFalse(edit.annotations.destructive_hint)
+        self.assertFalse(read.annotations.open_world_hint)
+        self.assertEqual(read.title, "문서 읽기")
+
+    def test_table_covers_the_documented_surface(self):
+        self.assertEqual(len(surface.TOOL_DISPLAY), 18)
+
+
 if __name__ == "__main__":
     unittest.main()

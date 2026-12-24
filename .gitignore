@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 artifacts/
 node_modules/
+.tmp/

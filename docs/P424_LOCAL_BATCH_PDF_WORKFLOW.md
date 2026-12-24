@@ -12,16 +12,16 @@ cd ~/ChatGPT-Web-HWPX-MCP-P424-native
 source .venv/bin/activate
 git pull --ff-only
 
-mkdir -p /mnt/c/p424-validation/batch
+mkdir -p <WORK_DIR>/p424-validation/batch
 python scripts/p424_batch_native_pdf.py \
-  "/mnt/c/Users/kimwo/Downloads" \
-  --output-dir /mnt/c/p424-validation/batch \
+  "/mnt/c/Users/<USER_HOME>/Downloads" \
+  --output-dir <WORK_DIR>/p424-validation/batch \
   --recursive --dry-run
 
 # If the preview lists only the documents you intended:
 python scripts/p424_batch_native_pdf.py \
-  "/mnt/c/Users/kimwo/Downloads" \
-  --output-dir /mnt/c/p424-validation/batch \
+  "/mnt/c/Users/<USER_HOME>/Downloads" \
+  --output-dir <WORK_DIR>/p424-validation/batch \
   --recursive
 ```
 

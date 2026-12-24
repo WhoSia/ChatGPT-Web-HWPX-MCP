@@ -12,11 +12,13 @@ A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io
 
 The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees eighteen tools: nine everyday tools plus nine agentic tools. Six MCP workflow prompts (`official_draft_to_form`, `form_review_checklist`, `report_version_diff`, `meeting_notes_to_table`, `long_document_digest`, `safe_bulk_edit`) are listed next to them. **Connector setup, OAuth troubleshooting and local runs (Docker / stdio): [docs/CONNECTOR_SETUP.md](docs/CONNECTOR_SETUP.md).**
 
+**Claude:** wake the free Render instance first (open `/health`), then press **Connect** once; Claude waits only 10 seconds for discovery and token responses. Every MCP/OAuth request leaves one sanitized `connector` line in the Render log that says why a token was refused. Tools carry Korean titles and read/write hints, so read-only tools can be allowed as a group.
+
 | Tool | Does |
 | --- | --- |
 | `hwpx_create` | Markdown (headings, lists, tables, LaTeX math) to a new document |
 | `hwpx_upload_link` | One-time browser link for your own `.hwpx` or `.hwp` (10 minutes, 8 MB); `.hwp` is converted |
-| `hwpx_read` | Paragraphs, equations and table grids with edit addresses; `section="s3"` reads one outline section only |
+| `hwpx_read` | Paragraphs, equations and table grids with edit addresses; `section="s3"` reads one outline section only; `format="markdown"` gives the same range as one Markdown text in reading order |
 | `hwpx_edit` | Find/replace, paragraph, table (rows, columns, merge, split, shading) or margin-memo edits, keeping the formatting |
 | `hwpx_form` / `hwpx_fill` | List a form's blanks (cells beside labels, `label:` lines, `{{name}}`, □) and fill them |
 | `hwpx_preview` | One page as a PNG (rhwp layout, not Hancom's) |

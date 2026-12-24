@@ -3,10 +3,48 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
 import psycopg
+
+try:  # psycopg[pool]; per-call connections remain the fallback.
+    from psycopg_pool import ConnectionPool
+except ImportError:  # pragma: no cover
+    ConnectionPool = None  # type: ignore[assignment]
+
+_POOLS: dict[str, Any] = {}
+_POOLS_LOCK = threading.Lock()
+
+
+def _shared_pool(database_url: str):
+    """One small pool per database URL per process.
+
+    A hosted Postgres connect costs seconds (TCP + TLS + auth); a tool call
+    touches the store several times, so per-call connects made tool calls slow
+    enough for a connector host to give up. Set HWPX_DOCUMENT_POOL=0 to go back
+    to one connection per call.
+    """
+    if ConnectionPool is None or os.environ.get("HWPX_DOCUMENT_POOL", "1").strip() == "0":
+        return None
+    with _POOLS_LOCK:
+        pool = _POOLS.get(database_url)
+        if pool is None:
+            pool = ConnectionPool(
+                conninfo=database_url,
+                min_size=1,
+                max_size=int(os.environ.get("HWPX_DOCUMENT_POOL_MAX", "4") or 4),
+                kwargs={"connect_timeout": 10},
+                open=False,
+                name="hwpx-document-pool",
+                check=getattr(ConnectionPool, "check_connection", None),
+                max_idle=240.0,
+            )
+            pool.open(wait=False)
+            _POOLS[database_url] = pool
+        return pool
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 DOC_AAD = b"chatgpt-web-hwpx-mcp:p3.0:document-revision"
@@ -38,8 +76,18 @@ class DurableDocumentStore:
     def mode(self) -> str:
         return "postgres-encrypted-versioned"
 
+    @contextmanager
     def _connect(self, *, autocommit: bool = True):
-        return psycopg.connect(self.database_url, autocommit=autocommit)
+        """A connection for one unit of work; commit/rollback as psycopg's own context does."""
+        pool = _shared_pool(self.database_url)
+        if pool is None:
+            with psycopg.connect(self.database_url, autocommit=autocommit) as conn:
+                yield conn
+            return
+        with pool.connection(timeout=15.0) as conn:
+            if conn.autocommit != autocommit:
+                conn.autocommit = autocommit
+            yield conn
 
     def _seal(self, raw: bytes, aad: bytes) -> bytes:
         nonce = os.urandom(12)

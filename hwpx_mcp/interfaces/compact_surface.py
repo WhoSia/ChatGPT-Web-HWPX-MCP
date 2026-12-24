@@ -211,14 +211,32 @@ def register_tools(app) -> None:
 
     @tool
     def hwpx_read(
-        document_id: str, query: str = "", offset: int = 0, limit: int = 80, section: str = ""
+        document_id: str, query: str = "", offset: int = 0, limit: int = 80, section: str = "",
+        format: str = "json",
     ) -> dict:
         """Read body paragraphs and tables with the addresses hwpx_edit takes.
 
         query keeps only paragraphs containing it. Use offset for long files.
         section="s3" (an id from hwpx_outline) reads only that section's paragraphs
         and tables - preferred for long documents instead of reading everything.
+        format="markdown" returns the same range as one Markdown text in reading
+        order (headings, tables in place, [수식: ...]) - cheaper for reading and
+        summarising; locators are kept in <!-- --> comments for later edits.
         """
+        if format == "markdown":
+            from hwpx_mcp.agentic.maps import load_maps
+            from hwpx_mcp.agentic.markdown_export import read_markdown
+
+            metadata, path = app._owned_document(document_id)
+            reading = read_markdown(
+                load_maps(path, formatting=True),
+                equation_map=app.build_equation_map(path),
+                section=section, offset=offset, limit=limit,
+            )
+            return {"document_id": document_id, "revision": int(metadata["revision"]),
+                    "filename": metadata.get("filename"), **reading}
+        if format != "json":
+            raise ValueError("format must be 'json' or 'markdown'")
         if section:
             from hwpx_mcp.interfaces.compact_agentic import read_outline_section
 

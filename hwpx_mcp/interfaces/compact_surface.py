@@ -34,6 +34,19 @@ INSTRUCTIONS = (
     "the document_id. Then hwpx_read, hwpx_edit (keeps the original formatting), or "
     "hwpx_form + hwpx_fill for blank forms. Check hwpx_preview before handing over the "
     "download link, and say it is an approximation of Hancom's layout.\n"
+    "Long documents: hwpx_outline gives numbered section ids (s1, s2...) and "
+    "hwpx_read(section='s3') reads just that section; hwpx_find locates text or a cell "
+    "with its locator and section.\n"
+    "Forms: hwpx_form lists blanks; hwpx_form_schema adds guessed types/formats and a "
+    "JSON schema; hwpx_fill_form(values, strict=true) validates all values then fills "
+    "blanks and native fields in one atomic commit.\n"
+    "Quality: hwpx_lint reports unfilled placeholders, numbering/date issues, missing "
+    "font or image references, spacing and common typos; fix=true applies only safe "
+    "spacing/typo fixes.\n"
+    "Several kinds of edit at once: hwpx_patch(edits, dry_run=true) previews the "
+    "paragraph/cell diff, then dry_run=false commits all-or-nothing. hwpx_restore undoes.\n"
+    "Two documents: hwpx_compare (paragraph and table-cell diff). Tables: hwpx_table "
+    "(markdown / totals / fill / sort). Several documents: hwpx_extract.\n"
     "Writing rules: put math in $...$ or $$...$$ as LaTeX, never as typed symbols. Keep "
     "hedging and notes to the author out of the body. Never cite a page number or source "
     "detail you have not actually read. Flag anything unverified with a memo edit."
@@ -197,11 +210,19 @@ def register_tools(app) -> None:
         }
 
     @tool
-    def hwpx_read(document_id: str, query: str = "", offset: int = 0, limit: int = 80) -> dict:
+    def hwpx_read(
+        document_id: str, query: str = "", offset: int = 0, limit: int = 80, section: str = ""
+    ) -> dict:
         """Read body paragraphs and tables with the addresses hwpx_edit takes.
 
         query keeps only paragraphs containing it. Use offset for long files.
+        section="s3" (an id from hwpx_outline) reads only that section's paragraphs
+        and tables - preferred for long documents instead of reading everything.
         """
+        if section:
+            from hwpx_mcp.interfaces.compact_agentic import read_outline_section
+
+            return read_outline_section(app, document_id, section, offset=offset, limit=limit)
         metadata, path = app._owned_document(document_id)
         math: dict[str, list[str]] = {}
         for equation in app.build_equation_map(path)["equations"]:
@@ -425,4 +446,8 @@ def apply_compact_surface(app) -> None:
     register_upload(app.core)
     register_pdf(app.core)
     register_tools(app)
+    from hwpx_mcp.interfaces.compact_agentic import register_agentic_prompts, register_agentic_tools
+
+    register_agentic_tools(app)
+    register_agentic_prompts(mcp)
     mcp._lowlevel_server.instructions = INSTRUCTIONS

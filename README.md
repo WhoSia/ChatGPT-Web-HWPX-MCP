@@ -10,17 +10,25 @@ A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io
 
 ## Tools the deployed server lists
 
-The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees nine tools:
+The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees eighteen tools: nine everyday tools plus nine agentic tools. Six MCP workflow prompts (`official_draft_to_form`, `form_review_checklist`, `report_version_diff`, `meeting_notes_to_table`, `long_document_digest`, `safe_bulk_edit`) are listed next to them. **Connector setup, OAuth troubleshooting and local runs (Docker / stdio): [docs/CONNECTOR_SETUP.md](docs/CONNECTOR_SETUP.md).**
 
 | Tool | Does |
 | --- | --- |
 | `hwpx_create` | Markdown (headings, lists, tables, LaTeX math) to a new document |
 | `hwpx_upload_link` | One-time browser link for your own `.hwpx` or `.hwp` (10 minutes, 8 MB); `.hwp` is converted |
-| `hwpx_read` | Paragraphs, equations and table grids with edit addresses |
+| `hwpx_read` | Paragraphs, equations and table grids with edit addresses; `section="s3"` reads one outline section only |
 | `hwpx_edit` | Find/replace, paragraph, table (rows, columns, merge, split, shading) or margin-memo edits, keeping the formatting |
 | `hwpx_form` / `hwpx_fill` | List a form's blanks (cells beside labels, `label:` lines, `{{name}}`, □) and fill them |
 | `hwpx_preview` | One page as a PNG (rhwp layout, not Hancom's) |
 | `hwpx_download` / `hwpx_restore` | Fresh HWPX or image PDF link, or go back to an earlier revision |
+| `hwpx_outline` / `hwpx_find` | Numbered outline sections, tables per section; locate text or a cell with its locator and section (saves context on long documents) |
+| `hwpx_form_schema` | Guessed field types/formats (date, phone, email, money…), required hints, JSON-Schema-like spec for a form, including native click-here fields |
+| `hwpx_fill_form` | Validate all values against the schema (format errors, unknown keys, missing required) then fill blanks and native fields in one atomic, verified commit |
+| `hwpx_patch` | Combine text, paragraph, table and memo edits in one transaction: `dry_run=true` shows a paragraph/cell diff; `dry_run=false` commits all-or-nothing (failure rolls back everything) |
+| `hwpx_lint` | Package/XML, font and image references, unfilled placeholders, numbering and 조문 continuity, invalid or mixed date formats, spacing, common typos, empty cells, repeated headings; `fix=true` applies only safe whitespace/typo fixes |
+| `hwpx_compare` | Paragraph and table-cell diff between two documents (v1 vs v2), with outline sections |
+| `hwpx_table` | One table: Markdown export, numeric totals and 합계 check, Markdown pipe-table fill, row sort |
+| `hwpx_extract` | Batch label→value extraction (and optional table grids) from several documents, as JSON or CSV |
 
 Without the variable the server lists every phase tool, as the rest of this README describes.
 

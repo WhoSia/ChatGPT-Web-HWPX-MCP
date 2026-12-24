@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from agentic_support import FakeApp, build_budget_document, build_messy_document, call_tool, payload
+from hwpx_mcp.agentic.maps import load_maps
+from hwpx_mcp.agentic.outline import build_outline, detect_heading, locate_matches, read_section
+from hwpx_mcp.interfaces.compact_agentic import read_outline_section
+
+
+def _fixture(tmp: str) -> Path:
+    return build_messy_document(Path(tmp) / "messy.hwpx")
+
+
+def test_detect_heading_recognises_korean_numbering_and_ignores_sentences():
+    assert detect_heading("제1장 총칙")["level"] == 1
+    assert detect_heading("제2절 세부")["level"] == 2
+    assert detect_heading("제3조(목적)")["level"] == 3
+    assert detect_heading("1. 목적")["level"] == 2
+    assert detect_heading("1.1 세부 항목")["level"] == 3
+    assert detect_heading("가. 추진 배경")["level"] == 4
+    assert detect_heading("(1) 세부")["level"] == 5
+    assert detect_heading("① 첫째")["level"] == 6
+    assert detect_heading("이 사업은 지역 주민을 위한 것이다.") is None
+    assert detect_heading("1. 이 계획은 업무 추진을 위한 것이다.") is None
+    assert detect_heading("붙임")["level"] == 1
+
+
+def test_style_heading_level_wins_over_text():
+    style = {"resolved": True, "name": "개요 1", "eng_name": "Outline 1"}
+    assert detect_heading("아무 문장", style) == {"level": 1, "signal": "style:개요 1"}
+
+
+def test_outline_ranges_nest_and_attach_tables():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _fixture(tmp)
+        maps = load_maps(path, formatting=True)
+        outline = build_outline(maps)
+        assert outline["title"]["text"] == "2026년 사업 계획서"
+        headings = [(entry["heading"], entry["level"], entry["signal"].split(":")[0]) for entry in outline["outline"]]
+        assert headings[0] == ("제1장 총칙", 1, "style")
+        assert ("1. 목적", 2, "text") in headings
+        chapter = outline["outline"][0]
+        # 제1장 covers everything up to the last paragraph because no later level-1 heading exists.
+        assert chapter["start_paragraph"] < chapter["end_paragraph"]
+        assert any(table["rows"] == 4 and table["cols"] == 2 for table in chapter["tables"])
+        assert [entry["id"] for entry in outline["outline"][:3]] == ["s1", "s2", "s3"]
+
+
+def test_read_section_windows_paragraphs_and_tables():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _fixture(tmp)
+        maps = load_maps(path, formatting=True)
+        outline = build_outline(maps)
+        target = next(entry for entry in outline["outline"] if entry["heading"] == "1. 목적")
+        reading = read_section(maps, target["id"], offset=0, limit=2)
+        assert reading["section"]["heading"] == "1. 목적"
+        assert reading["paragraph_total"] == target["paragraph_count"]
+        assert len(reading["paragraphs"]) == 2
+        assert reading["has_more"] is (target["paragraph_count"] > 2)
+        assert all(item["at"].startswith("p_") for item in reading["paragraphs"])
+
+
+def test_locate_matches_reports_section_and_table_cells():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _fixture(tmp)
+        maps = load_maps(path, formatting=True)
+        found = locate_matches(maps, "지역 주민")
+        paragraph_hit = next(hit for hit in found["hits"] if hit["kind"] == "paragraph")
+        assert paragraph_hit["section"] is not None
+        assert "지역 주민" in paragraph_hit["excerpt"]
+        cell_hits = locate_matches(maps, "인건비")["hits"]
+        assert cell_hits and cell_hits[0]["kind"] == "cell"
+        assert (cell_hits[0]["row"], cell_hits[0]["col"]) == (1, 0)
+        regex_hits = locate_matches(maps, r"제\d장", use_regex=True)
+        assert any(hit["excerpt"].find("제1장") >= 0 for hit in regex_hits["hits"])
+
+
+def test_outline_and_section_tools_through_registered_surface():
+    with tempfile.TemporaryDirectory() as tmp:
+        app = FakeApp(Path(tmp))
+        try:
+            document_id = app.add_document(build_budget_document(Path(tmp) / "budget.hwpx"))
+            outline = payload(call_tool(app, "hwpx_outline", {"document_id": document_id}))
+            assert outline["revision"] == 1
+            assert outline["outline"][0]["heading"] == "제1장 예산"
+            assert outline["table_count"] == 2
+            section_id = outline["outline"][0]["id"]
+            reading = read_outline_section(app, document_id, section_id)
+            assert reading["section"]["id"] == section_id
+            assert any("사업별 예산" in item["text"] for item in reading["paragraphs"])
+            assert len(reading["tables"]) == 2
+            found = payload(call_tool(app, "hwpx_find", {"document_id": document_id, "query": "합계"}))
+            assert found["match_count"] >= 1
+        finally:
+            app.close()

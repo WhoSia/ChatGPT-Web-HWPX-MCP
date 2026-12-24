@@ -4,6 +4,23 @@ This detailed catalog preserves the source README's feature-level documentation 
 
 ## Main capabilities
 
+### Agentic compact surface: outline, form gate, transactional patch, lint, compare, tables, extract
+
+The `HWPX_SURFACE=compact` tool list (the nine everyday tools) is extended with nine agentic tools in `hwpx_mcp/agentic/` and `hwpx_mcp/interfaces/compact_agentic.py`. They reuse the existing document maps and revision-guarded atomic engines; no second XML engine is introduced.
+
+- `hwpx_outline` — numbered outline sections (`s1`, `s2`…) with heading level, paragraph range, char count and tables, plus the document title. Styles named `개요 N`/`Outline N`/`Heading N` become headings; otherwise Korean numbering (`제N장/절/조`, `N.`, `N.N`, `가.`, `(N)`, `①`) is read from short non-sentence lines.
+- `hwpx_read(section="s3")` — reads only one outline section's paragraphs (with locators) and table grids; `offset`/`limit` page through long sections.
+- `hwpx_find` — literal or regex search over body paragraphs and table cells, returning each hit's paragraph locator or cell address, outline section id and a short excerpt.
+- `hwpx_form_schema` — form discovery beyond `hwpx_form`: blanks from the blank finder plus native click-here fields (python-hwpx `fields`), each with a guessed type/format (person name, date, phone, email, money, integer, business number, postal code, address, signature, long text, checkbox), required hints, and a JSON-Schema-like description.
+- `hwpx_fill_form` — validates a single `values` object against the schema (unknown keys, format mismatches, impossible dates, invalid booleans, missing required) and refuses without writing on any error; on success fills inline blanks, table cells and native fields on one candidate copy, re-opens the candidate to verify every value landed, then commits one revision and returns the download link.
+- `hwpx_patch` — combines text (`find`/`replace`), paragraph (`at`/`after`/`delete`), table and memo edits into one transaction: `dry_run=true` returns a paragraph/cell diff preview and plan SHA-256; `dry_run=false` runs every phase on a candidate copy, validates, and commits once. Any failure discards the candidate (full rollback).
+- `hwpx_lint` — checks broken package/XML, missing font references and image binaries, unfilled `{{placeholders}}`/`○○○`/`( )`/`___`, numbering and 조문 continuity, invalid or mixed date formats, spacing, common Korean typos, empty table cells, repeated headings and outline presence; `fix=true` applies only safe whitespace/typo inline fixes in chunks, re-lints, and returns the new link.
+- `hwpx_compare` — content diff of two documents: paragraph changed/added/removed (similarity-paired), table cell changes, table resize/add/remove, outline before/after and a one-line summary.
+- `hwpx_table` — one table by locator or index: Markdown export, numeric column stats and 합계/총계 row verification, Markdown pipe-table fill into existing cells, and data-row sorting (numeric-aware, total rows kept fixed). Writes need the current revision and return a download link.
+- `hwpx_extract` — batch label→value extraction across documents (label lines, two-cell label/value rows, checkboxes, native fields, placeholders) with optional table grids, as JSON or CSV.
+
+Six MCP prompts (`official_draft_to_form`, `form_review_checklist`, `report_version_diff`, `meeting_notes_to_table`, `long_document_digest`, `safe_bulk_edit`) spell out the tool order for common workflows. `scripts/hwpx_local_stdio.py` runs the same compact surface over stdio for a local client. Setup and OAuth troubleshooting: [CONNECTOR_SETUP.md](CONNECTOR_SETUP.md).
+
 ### Evidence-gated rare-feature lanes and recurring UX guard (P3.34)
 
 P3.34 does not silently promote every deferred native feature. It adds a

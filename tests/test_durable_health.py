@@ -66,6 +66,38 @@ class DurableHealthProbeTests(unittest.TestCase):
         self.assertEqual(result, {"broken": False, "empty": False})
         self.assertEqual(calls, [("postgres://broken", 3)])
 
+    def test_probe_prefers_store_ping_and_deduplicates_shared_pooled_database(self):
+        calls = []
+
+        class _PooledStore(_Store):
+            def __init__(self, database_url, result=True):
+                super().__init__(database_url)
+                self.result = result
+                self.pings = 0
+
+            def ping(self):
+                self.pings += 1
+                return self.result
+
+        oauth = _PooledStore("postgres://shared")
+        documents = _Store("postgres://shared")
+
+        def connect(url, *, connect_timeout):
+            calls.append((url, connect_timeout))
+            return _Connection()
+
+        result = probe_durable_stores(
+            {"oauth": oauth, "documents": documents}, connect=connect
+        )
+
+        self.assertEqual(result, {"oauth": True, "documents": True})
+        self.assertEqual(oauth.pings, 1)
+        self.assertEqual(calls, [])
+
+        failing = _PooledStore("postgres://shared", result=False)
+        result = probe_durable_stores({"oauth": failing}, connect=connect)
+        self.assertEqual(result, {"oauth": False})
+
     def test_probe_accepts_dict_row_for_a_distinct_database(self):
         result = probe_durable_stores(
             {"evidence": _Store("postgres://evidence")},

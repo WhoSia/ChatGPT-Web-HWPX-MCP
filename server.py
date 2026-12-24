@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -742,7 +743,7 @@ async def oauth_approve(request):
     }
     if request.method == "GET":
         request_id = request.query_params.get("request", "")
-        status = OAUTH_PROVIDER.approval_status(request_id)
+        status = await asyncio.to_thread(OAUTH_PROVIDER.approval_status, request_id)
         if status == "missing":
             return HTMLResponse("<h1>Authorization request expired</h1><p>Return to your AI app and reconnect.</p>", status_code=410, headers=headers)
         if status == "unconfigured":
@@ -756,12 +757,12 @@ async def oauth_approve(request):
     request_id = form.get("request", [""])[0]
     decision = form.get("decision", ["approve"])[0]
     if decision == "deny":
-        redirect = OAUTH_PROVIDER.deny(request_id)
+        redirect = await asyncio.to_thread(OAUTH_PROVIDER.deny, request_id)
         if redirect is None:
             return HTMLResponse("<h1>Authorization request expired</h1>", status_code=410, headers=headers)
         return RedirectResponse(redirect, status_code=303, headers=headers)
     supplied = form.get("passphrase", [""])[0]
-    ok, result = OAUTH_PROVIDER.approve(request_id, supplied)
+    ok, result = await asyncio.to_thread(OAUTH_PROVIDER.approve, request_id, supplied)
     if not ok:
         return HTMLResponse(f"<h1>Authorization failed</h1><p>{html.escape(result)}</p><p>Return to your AI app and retry authorization.</p>", status_code=401, headers=headers)
     return RedirectResponse(result, status_code=303, headers=headers)
@@ -831,11 +832,14 @@ async def health(_request):
     # Render's Free instance has a 5-second health-check budget. Probe each
     # unique durable database with one bounded SELECT instead of running
     # several table-wide counts on every health request.
-    store_health = probe_durable_stores({
-        "oauth": OAUTH_STORE,
-        "documents": DOCUMENT_STORE,
-        "p414_evidence": P414_EVIDENCE_STORE,
-    })
+    store_health = await asyncio.to_thread(
+        probe_durable_stores,
+        {
+            "oauth": OAUTH_STORE,
+            "documents": DOCUMENT_STORE,
+            "p414_evidence": P414_EVIDENCE_STORE,
+        },
+    )
     oauth_ok = store_health["oauth"]
     document_ok = store_health["documents"]
     p414_evidence_ok = store_health["p414_evidence"]

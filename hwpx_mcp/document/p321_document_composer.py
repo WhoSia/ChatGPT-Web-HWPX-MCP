@@ -858,6 +858,8 @@ def compose_document_plan(
                 expected_revision=1,
                 current_revision=1,
                 validator=None,
+                # At most one run and one paragraph operation per validated block.
+                max_operations=2 * MAX_BLOCKS,
             )
             stage_receipts.append({"stage": "formatting", "operations": len(format_ops), "receipt": format_receipt})
             bindings = _resolve_bindings(candidate, materialized["bindings"])

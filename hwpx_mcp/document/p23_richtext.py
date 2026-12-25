@@ -77,10 +77,10 @@ def _validate_range(paragraph: dict, start: object, end: object) -> tuple[int, i
     return start, end
 
 
-def _normalize_operations(operations: list[dict], before_format: dict) -> list[dict]:
+def _normalize_operations(operations: list[dict], before_format: dict, *, max_operations: int = 100) -> list[dict]:
     if not operations:
         raise ValueError("At least one formatting operation is required")
-    if len(operations) > 100:
+    if len(operations) > max_operations:
         raise ValueError("Too many formatting operations")
 
     index = _format_index(before_format)
@@ -623,6 +623,7 @@ def apply_rich_formatting_atomic(
     expected_revision: int,
     current_revision: int,
     validator: Callable[[Path], dict] | None = None,
+    max_operations: int = 100,
 ) -> dict:
     if expected_revision != current_revision:
         raise ValueError(f"Stale revision: expected {expected_revision}, current {current_revision}")
@@ -630,7 +631,7 @@ def apply_rich_formatting_atomic(
     before_document = build_document_map(path)
     before_format = build_formatting_map(path)
     before_index = _format_index(before_format)
-    normalized = _normalize_operations(operations, before_format)
+    normalized = _normalize_operations(operations, before_format, max_operations=max_operations)
 
     fd, tmp_name = tempfile.mkstemp(
         prefix=path.stem + ".p23-", suffix=".hwpx", dir=str(path.parent)

@@ -12,6 +12,7 @@ import asyncio
 import functools
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from pathlib import Path
@@ -24,7 +25,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from hwpx_mcp.delivery.p333_file_delivery import export_revision, handoff
 from hwpx_mcp.forms.blanks import find_blanks, plan_fill
 from hwpx_mcp.interfaces.p425_competitive_workflows import markdown_to_rich_plan
-from hwpx_mcp.render.page_image import hwp_to_hwpx, render_page_png, render_pdf
+from hwpx_mcp.render.page_image import hwp_to_hwpx, render_page_png, render_page_review, render_pdf
 
 UPLOAD_TTL_SECONDS = 600
 
@@ -348,11 +349,31 @@ def register_tools(app) -> None:
         return _with_id(app._delivery_after_commit(document_id, latest, 900, "hwpx_fill"))
 
     @tool
-    def hwpx_preview(document_id: str, page: int = 1):
-        """See one page as an image (approximate layout; Hancom may break lines differently)."""
+    def hwpx_preview(document_id: str, page: int = 1, expected_revision: int | None = None,
+                     include_paragraph_candidates: bool = False, candidate_offset: int = 0):
+        """See a page image (approximate layout; Hancom may break lines differently).
+        Request paragraph candidates to locate visible source text for edits.
+        Candidates are heuristic, not complete page geometry. Continue with the
+        same expected_revision and next_candidate_offset.
+        """
         metadata, path = app._owned_document(document_id)
-        png, total = render_page_png(path.read_bytes(), page)
-        return [f"page {page}/{total}, revision {metadata['revision']}", Image(data=png, format="png")]
+        revision = int(metadata["revision"])
+        if expected_revision is not None and expected_revision != revision:
+            raise ValueError(f"STALE_REVISION: expected {expected_revision}, current {revision}")
+        if candidate_offset and (expected_revision is None or not include_paragraph_candidates):
+            raise ValueError("CANDIDATE_CONTINUATION_REQUIRES_REVISION_AND_CANDIDATES")
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if metadata.get("sha256") and metadata["sha256"] != digest:
+            raise ValueError("REVISION_BYTES_MISMATCH: retry preview")
+        if include_paragraph_candidates:
+            png, total, candidates = render_page_review(data, page, candidate_offset=candidate_offset)
+            note = json.dumps({"page": page, "pages": total, "revision": revision,
+                               "source_sha256": digest, **candidates}, ensure_ascii=False)
+        else:
+            png, total = render_page_png(data, page)
+            note = f"page {page}/{total}, revision {revision}, sha256 {digest}"
+        return [note, Image(data=png, format="png")]
 
     @tool
     def hwpx_download(document_id: str, revision: int = 0, format: str = "hwpx"):

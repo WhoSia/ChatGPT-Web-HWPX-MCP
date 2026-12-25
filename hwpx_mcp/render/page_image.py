@@ -64,6 +64,26 @@ def render_page_png(document: bytes, page: int = 1, *, dpi: int = 90,
         return png.read_bytes(), int(info["pages"])
 
 
+def render_page_review(document: bytes, page: int = 1, *, candidate_offset: int = 0,
+                       dpi: int = 90, timeout_seconds: int = 120) -> tuple[bytes, int, dict]:
+    """Render once and match source paragraphs from the same immutable bytes."""
+    from hwpx_mcp.document.p2_document import build_document_map
+    from hwpx_mcp.render.p431_page_context import page_paragraph_candidates
+
+    if type(page) is not int or page < 1:
+        raise PageRenderError("PAGE_OUT_OF_RANGE")
+    if type(candidate_offset) is not int or candidate_offset < 0:
+        raise ValueError("CANDIDATE_OFFSET_INVALID")
+    with tempfile.TemporaryDirectory(prefix="hwpx-page-review-") as tmp:
+        source, png, svg = (Path(tmp) / name for name in ("in.hwpx", "page.png", "page.svg"))
+        source.write_bytes(document)
+        info = _run("render.mjs", str(source), str(page - 1), str(png), str(dpi), str(svg),
+                    timeout_seconds=timeout_seconds)
+        candidates = page_paragraph_candidates(svg.read_bytes(), build_document_map(source)["paragraphs"],
+                                                offset=candidate_offset)
+        return png.read_bytes(), int(info["pages"]), candidates
+
+
 def render_pdf(document: bytes, *, dpi: int = 96, timeout_seconds: int = 180) -> tuple[bytes, int]:
     """Return (pdf, total_pages). Pages are images, so the text is not selectable.
 

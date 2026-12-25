@@ -16,23 +16,29 @@ map(0xE052, ',');
 glyphs.set(0xE055, '&lt;').set(0xE056, '&gt;');
 
 // pageIndex "all" writes <out.png>.0, .1, ... for every page.
-const [input, pageArg, output, dpi = '90'] = process.argv.slice(2);
+const [input, pageArg, output, dpi = '90', svgOutput] = process.argv.slice(2);
 const doc = open(input);
 const pages = doc.pageCount();
 
 // Loading only the bundled Korean fonts is several times faster than a system scan.
-const fontDirs = ['/usr/share/fonts/truetype/nanum', '/usr/share/fonts/truetype/dejavu']
-  .filter((dir) => fs.existsSync(dir));
+const nanum = '/usr/share/fonts/truetype/nanum';
+const noto = '/usr/share/fonts/opentype/noto';
+const koreanDir = [nanum, noto].find((dir) => fs.existsSync(dir));
+const fontDirs = [koreanDir, '/usr/share/fonts/truetype/dejavu']
+  .filter((dir) => dir && fs.existsSync(dir));
+const serifFamily = koreanDir === noto ? 'Noto Serif CJK KR' : 'NanumMyeongjo';
+const sansSerifFamily = koreanDir === noto ? 'Noto Sans CJK KR' : 'NanumGothic';
 
 const draw = (index, path) => {
   const svg = doc.renderPageSvg(index).replace(/[\uE000-\uF8FF]/g, (c) => glyphs.get(c.charCodeAt(0)) ?? c);
   const image = new Resvg(svg, {
     fitTo: { mode: 'zoom', value: Number(dpi) / 96 },
     background: 'white',
-    font: { loadSystemFonts: fontDirs.length === 0, fontDirs, defaultFontFamily: 'NanumMyeongjo',
-            serifFamily: 'NanumMyeongjo', sansSerifFamily: 'NanumGothic' },
+    font: { loadSystemFonts: !koreanDir, fontDirs, defaultFontFamily: serifFamily,
+            serifFamily, sansSerifFamily },
   });
   fs.writeFileSync(path, image.render().asPng());
+  if (svgOutput && !pageArg.includes('-')) fs.writeFileSync(svgOutput, svg);
 };
 
 // "a-b" (0-based, inclusive) writes <out.png>.a … .b; the caller keeps ranges

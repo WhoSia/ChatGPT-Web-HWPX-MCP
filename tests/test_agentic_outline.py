@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import tempfile
+
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from pathlib import Path
 
 from agentic_support import FakeApp, build_budget_document, build_messy_document, call_tool, payload
@@ -93,5 +96,30 @@ def test_outline_and_section_tools_through_registered_surface():
             assert len(reading["tables"]) == 2
             found = payload(call_tool(app, "hwpx_find", {"document_id": document_id, "query": "합계"}))
             assert found["match_count"] >= 1
+        finally:
+            app.close()
+
+
+def test_find_continuation_includes_cells_and_rejects_stale_revision():
+    with tempfile.TemporaryDirectory() as tmp:
+        app = FakeApp(Path(tmp))
+        try:
+            doc = app.add_document(build_budget_document(Path(tmp) / "budget.hwpx"))
+            args = {"document_id": doc, "query": "예산|구분", "use_regex": True, "max_results": 1}
+            whole = payload(call_tool(app, "hwpx_find", {**args, "max_results": 100}))["hits"]
+            assert len(whole) > 1
+            first = payload(call_tool(app, "hwpx_find", args))
+            assert first["truncated"] and first["next_match_offset"] == 1
+            with pytest.raises(ToolError, match="Stale revision"):
+                call_tool(app, "hwpx_find", {**args, "match_offset": 1, "expected_revision": 2})
+            with pytest.raises(ToolError, match="MATCH_CONTINUATION_REQUIRES_EXPECTED_REVISION"):
+                call_tool(app, "hwpx_find", {**args, "match_offset": 1})
+            hits = first["hits"]
+            offset = first["next_match_offset"]
+            while offset is not None:
+                page = payload(call_tool(app, "hwpx_find", {**args, "match_offset": offset, "expected_revision": 1}))
+                hits += page["hits"]
+                offset = page["next_match_offset"]
+            assert hits == whole
         finally:
             app.close()

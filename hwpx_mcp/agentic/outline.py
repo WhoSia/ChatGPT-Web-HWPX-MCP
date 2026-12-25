@@ -264,6 +264,7 @@ def locate_matches(
     max_results: int = 30,
     context_chars: int = 40,
     include_tables: bool = True,
+    match_offset: int = 0,
 ) -> dict:
     """Find text in body paragraphs and table cells with their section id."""
     needle = str(query or "")
@@ -286,15 +287,17 @@ def locate_matches(
     limit = max(1, min(int(max_results), 100))
     context = max(0, min(int(context_chars), 200))
 
-    hits: list[dict] = []
-    for index, paragraph in enumerate(body):
-        text = str(inline.get(paragraph["locator"], {}).get("inline_text", paragraph.get("text", "")))
-        for match in pattern.finditer(text):
-            if match.end() == match.start():
-                continue
-            owner = _section_for_index(outline, index)
-            hits.append(
-                {
+    if type(match_offset) is not int or match_offset < 0:
+        raise ValueError("MATCH_OFFSET_INVALID")
+
+    def iter_hits():
+        for index, paragraph in enumerate(body):
+            text = str(inline.get(paragraph["locator"], {}).get("inline_text", paragraph.get("text", "")))
+            for match in pattern.finditer(text):
+                if match.end() == match.start():
+                    continue
+                owner = _section_for_index(outline, index)
+                yield {
                     "kind": "paragraph",
                     "at": paragraph["locator"],
                     "section": None if owner is None else owner["id"],
@@ -303,25 +306,17 @@ def locate_matches(
                     "length": match.end() - match.start(),
                     "excerpt": excerpt(text, match.start(), match.end() - match.start(), context),
                 }
-            )
-            if len(hits) >= limit:
-                break
-        if len(hits) >= limit:
-            break
 
-    if include_tables and len(hits) < limit:
-        for table in maps["tables"].get("tables", []):
-            anchor = table_anchor_body_index(document_map, table)
-            owner = None if anchor is None else _section_for_index(outline, anchor)
-            for cell in table.get("cells", []):
-                text = str(cell.get("text", ""))
-                if not text:
-                    continue
-                for match in pattern.finditer(text):
-                    if match.end() == match.start():
-                        continue
-                    hits.append(
-                        {
+        if include_tables:
+            for table in maps["tables"].get("tables", []):
+                anchor = table_anchor_body_index(document_map, table)
+                owner = None if anchor is None else _section_for_index(outline, anchor)
+                for cell in table.get("cells", []):
+                    text = str(cell.get("text", ""))
+                    for match in pattern.finditer(text):
+                        if match.end() == match.start():
+                            continue
+                        yield {
                             "kind": "cell",
                             "table": table["locator"],
                             "cell": cell["locator"],
@@ -333,19 +328,22 @@ def locate_matches(
                             "length": match.end() - match.start(),
                             "excerpt": excerpt(text, match.start(), match.end() - match.start(), context),
                         }
-                    )
-                    if len(hits) >= limit:
-                        break
-                if len(hits) >= limit:
-                    break
-            if len(hits) >= limit:
-                break
 
+    hits = []
+    for index, hit in enumerate(iter_hits()):
+        if index < match_offset:
+            continue
+        hits.append(hit)
+        if len(hits) > limit:
+            break
+    truncated = len(hits) > limit
+    hits = hits[:limit]
     return {
         "query": needle,
         "use_regex": bool(use_regex),
         "match_count": len(hits),
-        "truncated": len(hits) >= limit,
+        "truncated": truncated,
+        "next_match_offset": match_offset + len(hits) if truncated else None,
         "sections_hit": sorted({h["section"] for h in hits if h.get("section")}),
         "hits": hits,
     }

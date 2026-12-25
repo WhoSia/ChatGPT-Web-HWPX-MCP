@@ -182,14 +182,22 @@ def register_agentic_tools(app) -> None:
         use_regex: bool = False,
         case_sensitive: bool = False,
         max_results: int = 20,
+        match_offset: int = 0,
+        expected_revision: int | None = None,
     ) -> dict:
         """Find text in body paragraphs and table cells and return its paragraph
         locator (at) or cell address plus the outline section id it belongs to.
+        Continue with next_match_offset and the same query and expected_revision.
         """
         metadata, path = app._owned_document(document_id)
+        revision = int(metadata["revision"])
+        if match_offset and expected_revision is None:
+            raise ValueError("MATCH_CONTINUATION_REQUIRES_EXPECTED_REVISION")
+        if expected_revision is not None and expected_revision != revision:
+            raise ValueError(f"Stale revision: current is {revision}")
         maps = load_maps(path, formatting=False)
         result = locate_matches(
-            maps, query, use_regex=use_regex, case_sensitive=case_sensitive, max_results=max_results
+            maps, query, use_regex=use_regex, case_sensitive=case_sensitive, max_results=max_results, match_offset=match_offset
         )
         return {"document_id": document_id, "revision": int(metadata["revision"]), **result}
 

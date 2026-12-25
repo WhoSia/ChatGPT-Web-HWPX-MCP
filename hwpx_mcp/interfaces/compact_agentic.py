@@ -9,6 +9,7 @@ revision-guarded atomic engines and delivery pipeline as ``hwpx_edit``.
 from __future__ import annotations
 
 import functools
+import hashlib
 import os
 import shutil
 import tempfile
@@ -195,11 +196,20 @@ def register_agentic_tools(app) -> None:
             raise ValueError("MATCH_CONTINUATION_REQUIRES_EXPECTED_REVISION")
         if expected_revision is not None and expected_revision != revision:
             raise ValueError(f"Stale revision: current is {revision}")
-        maps = load_maps(path, formatting=False)
+        # Read a single snapshot: concurrent hydration must not mix XML maps
+        # from different revisions or label new bytes as an old revision.
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if metadata.get("sha256") and metadata["sha256"] != digest:
+            raise ValueError("REVISION_BYTES_MISMATCH: retry search")
+        with tempfile.TemporaryDirectory(prefix="hwpx-find-") as tmp:
+            snapshot = Path(tmp) / "source.hwpx"
+            snapshot.write_bytes(data)
+            maps = load_maps(snapshot, formatting=False)
         result = locate_matches(
             maps, query, use_regex=use_regex, case_sensitive=case_sensitive, max_results=max_results, match_offset=match_offset
         )
-        return {"document_id": document_id, "revision": int(metadata["revision"]), **result}
+        return {"document_id": document_id, "revision": revision, "source_sha256": digest, **result}
 
     @tool
     def hwpx_form_schema(document_id: str) -> dict:

@@ -123,3 +123,19 @@ def test_find_continuation_includes_cells_and_rejects_stale_revision():
             assert hits == whole
         finally:
             app.close()
+
+
+def test_find_refuses_bytes_from_a_different_revision():
+    import hashlib
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        app = FakeApp(root)
+        source = build_budget_document(root / "budget.hwpx")
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        doc = app.add_document(source, metadata={"sha256": digest})
+        args = {"document_id": doc, "query": "예산", "expected_revision": 1}
+        assert payload(call_tool(app, "hwpx_find", args))["source_sha256"] == digest
+        app.path(doc).write_bytes(b"not the same revision")
+        with pytest.raises(ToolError, match="REVISION_BYTES_MISMATCH"):
+            call_tool(app, "hwpx_find", args)

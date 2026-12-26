@@ -6,9 +6,9 @@
 
 A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io/) server for native `.hwpx` documents. It combines structured document authoring, format-aware inspection, revision-safe editing, explicit human approval for protected changes, and secure HWPX delivery.
 
-> **Current release status (2026-10-14):** GitHub PRs [#13](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/13), [#14](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/14), [#15](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/15), and **P4.21 [#16](https://github.com/WhoSia/ChatGPT-Web-HWPX-MCP/pull/16)** are merged. The P4.21 source merge SHA is `dc946b73aaa33a7e1606c701647709653e8c5a6a`, followed by WhoSia documentation-only commits. **Last directly verified Render LIVE commit:** `065922057645abc9ae2b27c9c18a5cca2bce84a2`, P4.20, with production MCP reporting `0.43.0-p4.18`. The public production-boundary CI for later main correctly reports `PRODUCTION_VERSION_STALE`; this is **not** a successful P4.21 deployment. Main release-health image builds also encountered public ECR HTTP 429; the original failures are not erased by successful PR-only tests. Independent Hancom-native visual evidence and full consumer-delivery certification remain pending. See [product authority](PRODUCT_AUTHORITY.md) and [operations runbook](docs/RELEASE_OPERATIONS.md).
+> **Current release evidence (2026-12-26 KST):** Render deploy `dep-dcn0854ipgvc73arsphg` serves `ca36bf3`. An authenticated ChatGPT MCP call created an eight-section report with 80 body paragraphs and eight tables; the renderer reported nine pages. A dry-run and committed mixed text/table patch returned revision 2; section readback and page 9 confirmed the changes, and a stale revision was rejected. Both signed revisions were downloaded, their SHA-256 values matched the delivery links, and all 170 paragraph locators matched; precisely two texts changed and only Contents/section0.xml differed. This is live evidence for that build, not later main commits or native Hancom acceptance. Connector schema may be cached; refresh the connection when new arguments are not visible. [Authoring guidance](skills/hwpx-authoring/SKILL.md) routes by the tools actually exposed.
 
-## Tools the deployed server lists
+## Compact tools (main; new arguments may require deployment and connector refresh)
 
 The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees eighteen tools: nine everyday tools plus nine agentic tools. Six MCP workflow prompts (`official_draft_to_form`, `form_review_checklist`, `report_version_diff`, `meeting_notes_to_table`, `long_document_digest`, `safe_bulk_edit`) are listed next to them. **Connector setup, OAuth troubleshooting and local runs (Docker / stdio): [docs/CONNECTOR_SETUP.md](docs/CONNECTOR_SETUP.md).**
 
@@ -18,12 +18,12 @@ The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT o
 | --- | --- |
 | `hwpx_create` | Markdown (headings, lists, tables, LaTeX math) to a new document |
 | `hwpx_upload_link` | One-time browser link for your own `.hwpx` or `.hwp` (10 minutes, 8 MB); `.hwp` is converted |
-| `hwpx_read` | Paragraphs, equations and table grids with edit addresses; `section="s3"` reads one outline section only; `format="markdown"` gives the same range as one Markdown text in reading order |
+| `hwpx_read` | Paragraphs, equations and table grids with edit addresses; `include_tables=false` omits grids; `section="s3"` reads one outline section only; `format="markdown"` gives reading-order text (paging counts body positions; JSON counts matching paragraphs) |
 | `hwpx_edit` | Find/replace, paragraph, table (rows, columns, merge, split, shading) or margin-memo edits, keeping the formatting |
 | `hwpx_form` / `hwpx_fill` | List a form's blanks (cells beside labels, `label:` lines, `{{name}}`, □) and fill them |
-| `hwpx_preview` | One page as a PNG (rhwp layout, not Hancom's) |
+| `hwpx_preview` | One page as a PNG with revision/digest; optional paragraph candidates (heuristic, rhwp layout, not Hancom's) |
 | `hwpx_download` / `hwpx_restore` | Fresh HWPX or image PDF link, or go back to an earlier revision |
-| `hwpx_outline` / `hwpx_find` | Numbered outline sections, tables per section; locate text or a cell with its locator and section (saves context on long documents) |
+| `hwpx_outline` / `hwpx_find` | Numbered outline sections, tables per section; locate text or a cell with its locator and section, using revision-bound continuation (saves context on long documents) |
 | `hwpx_form_schema` | Guessed field types/formats (date, phone, email, money…), required hints, JSON-Schema-like spec for a form, including native click-here fields |
 | `hwpx_fill_form` | Validate all values against the schema (format errors, unknown keys, missing required) then fill blanks and native fields in one atomic, verified commit |
 | `hwpx_patch` | Combine text, paragraph, table and memo edits in one transaction: `dry_run=true` shows a paragraph/cell diff; `dry_run=false` commits all-or-nothing (failure rolls back everything) |
@@ -32,7 +32,7 @@ The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT o
 | `hwpx_table` | One table: Markdown export, numeric totals and 합계 check, Markdown pipe-table fill, row sort |
 | `hwpx_extract` | Batch label→value extraction (and optional table grids) from several documents, as JSON or CSV |
 
-Without the variable the server lists every phase tool, as the rest of this README describes.
+Without the variable the server lists historical/extended phase tools. The following extended capabilities are not all exposed on the compact production surface.
 
 ## What you can do
 
@@ -99,13 +99,13 @@ The layout audit checks test location, module relocation, import backlinks and w
 
 - **Source of truth:** [PRODUCT_AUTHORITY.md](PRODUCT_AUTHORITY.md), with phase evidence archived in the project Drive.
 - **Full feature inventory:** [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md).
-- **Branch policy:** small bounded fixes go directly to `main` after appropriate validation; large cross-layer refactors use a short-lived branch and PR, then can be deleted after preserving required history. P4.20 PR #14 and PR #15 are already merged; P4.21 PR #16 is merged as GitHub source; complete independent native quality, release-health CI, exact deployed SHA, rollback and live-prod gates before claiming product certification. Do not mistake source merge for production. Never rewrite unrelated history or delete protected/historical refs implicitly.
+- **Branch policy:** development stays on `main` with small validated commits. Do not create feature branches by default; branch deletion is owner-controlled. Keep source, deployment and native certification separate.
 - **Commit policy:** GitHub Actions **tests and builds only**; commits are authored by the human-connected `WhoSia` GitHub identity, never `github-actions[bot]`.
 - **Release policy:** merge, native certification and production deployment are separate explicit decisions. No automatic promotion of HOLD evidence.
 
 ## Current priorities
 
-Product quality means users can request a useful document, make understandable changes and get an actually openable `.hwpx` file. P4.20 PR #14/#15 are merged as source revisions; P4.21 PR #16 is merged source (2026-10-13), with Docker release-health CI failures caused by public ECR HTTP 429 and native/live verification still held. Priorities are current-main/PR reconciliation, native Hancom visual evidence, owner-approved formatting and revision-safe live API editing, exact deployed SHA and real consumer acquisition. Preserve earlier COM `0x80070005` failures and native manual-GUI results as separate evidence: test-only success does not certify the production service. Independent Hancom native fidelity remains an explicit gate; byte counts are diagnostic signals, not the product goal.
+Product quality means creating readable native reports, understanding long existing forms, editing only the intended location and handing over the committed document. Prioritize visual readability (hierarchy, table headers, padding, page breaks), source-aware page review, bounded table navigation and safe mixed edits. Exercise realistic multi-page documents through the actual compact tools and inspect the selected pages. Track approximate rhwp rendering separately from Windows Hancom re-open and independent consumer acceptance; a passing source test does not certify production.
 
 ## Open-source license, security, and releases
 

@@ -2,7 +2,15 @@
 
 This file is the single compact repository-level authority note for product phase state. Historical phase diaries, test ledgers, native-capture packets, and long-form closure evidence belong in Project Drive, not in the repository root.
 
-## Current product line
+## Current product line — 2026-12-26
+
+- **Production:** Render deploy `dep-dcn0854ipgvc73arsphg`, source `ca36bf345966821795228d549ab26c67fbc48a45`, LIVE at entry. Billing suspension in older records is historical. The connected tool list exposes 18 compact tools but caches older argument schemas.
+- **Authenticated use:** created a nine-page report with eight sections, 80 text paragraphs and eight tables; mixed text/cell dry-run and commit succeeded, then revision 2 read and page 9 confirmed the edits. Both signed revision downloads matched their SHA-256; 170/170 paragraph locators stable, exactly two text changes, only Contents/section0.xml changed. Stale revision refused.
+- **Main:** P4.31 direction continues: page-guided editing, compact authoring, form fidelity and verified delivery. New source through `e4c5637` fixes search/outline coherence, authoring guidance, native table headers and filtered reads. These changes are not deployed yet.
+- **Limits:** actual PNGs were reviewed in ChatGPT; the last page contained only a small table, so visual page balance is not accepted. Native Windows Hancom re-open, independent human consumer save/open, exact-head full legacy/DB lifecycle and new-build deployment remain separate gates.
+- **Branch:** main only; WhoSia attribution, no GitHub Actions commits. Current instructions and verified acceptance supersede dated descriptions below, not their preserved historical evidence.
+
+## Historical product line — 2026-10-14
 
 - **Directly verified Render LIVE deployment:** `dep-db6920dckfvc73cje6h0`, commit `065922057645abc9ae2b27c9c18a5cca2bce84a2` (P4.20); the authenticated MCP capability probe returned `0.43.0-p4.18`. Render had not advanced to P4.21 on the latest connector check of 2026-10-14. This is a production readback, not a claim of P4.21 feature parity.
 - GitHub code state: **P4.20 PR #14 and PR #15 MERGED to `main`**; **P4.21 PR #16 MERGED to `main` at `dc946b73aaa33a7e1606c701647709653e8c5a6a` on 2026-10-13 12:54 KST**. The subsequently performed docs-only reconciliation commit is tracked separately. **Exact-head P4.4 and P4.12 Docker release workflows failed due to public ECR HTTP 429 base-image metadata rate limiting**; other checks passed. **Post-merge release gate NOT PASS / P4.21 deployed feature parity, independent native Hancom visual evidence, consumer roundtrip HOLD**.
@@ -107,7 +115,7 @@ Do not create new phase-specific `*_TEST_LEDGER.md` files in the repository root
 P4.18-P1 product rule: normal users should not need to compose the legacy low-level MCP tool graph manually. The facade routes bounded typed tasks onto already verified lower-level capabilities and returns structured HWPX delivery handoffs.
 
 
-## Current development state — P4.31
+## Historical development state — P4.31 (2026-11-23)
 
 P4.31 — Page-Guided Document Editing: Large-Document Navigation, Targeted Visual Review & Revision-Safe Delivery.
 

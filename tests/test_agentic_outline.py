@@ -139,3 +139,30 @@ def test_find_refuses_bytes_from_a_different_revision():
         app.path(doc).write_bytes(b"not the same revision")
         with pytest.raises(ToolError, match="REVISION_BYTES_MISMATCH"):
             call_tool(app, "hwpx_find", args)
+
+
+def test_find_uses_same_style_based_sections_as_outline(tmp_path):
+    from hwpx import HwpxDocument
+
+    path = tmp_path / "headings.hwpx"
+    document = HwpxDocument.new()
+    document.add_paragraph("검증 보고서", style=0, para_pr_id_ref=0, char_pr_id_ref=0)
+    document.add_heading("현황 분석", level=2)
+    document.add_paragraph("첫 번째 검증 문장입니다.", style=0, para_pr_id_ref=0, char_pr_id_ref=0)
+    document.add_heading("향후 계획", level=2)
+    document.add_paragraph("마지막 검증 문장입니다.", style=0, para_pr_id_ref=0, char_pr_id_ref=0)
+    table = document.add_table(rows=2, cols=2)
+    table.set_cell_text(0, 0, "검증 지표")
+    document.save_to_path(str(path))
+    document.close()
+    app = FakeApp(tmp_path)
+    doc = app.add_document(path)
+    outline = payload(call_tool(app, "hwpx_outline", {"document_id": doc}))
+    assert outline["outline"][-1]["heading"] == "향후 계획"
+    last = outline["outline"][-1]
+    assert last["tables"][0]["caption"] == ""
+    matches = payload(call_tool(app, "hwpx_find", {"document_id": doc, "query": "검증"}))
+    body = next(hit for hit in matches["hits"] if "마지막" in hit["excerpt"])
+    cell = next(hit for hit in matches["hits"] if hit["kind"] == "cell")
+    assert body["section"] == cell["section"] == last["id"]
+    assert body["section_heading"] == cell["section_heading"] == last["heading"]

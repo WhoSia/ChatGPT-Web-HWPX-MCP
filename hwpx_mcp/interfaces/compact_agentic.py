@@ -205,7 +205,7 @@ def register_agentic_tools(app) -> None:
         with tempfile.TemporaryDirectory(prefix="hwpx-find-") as tmp:
             snapshot = Path(tmp) / "source.hwpx"
             snapshot.write_bytes(data)
-            maps = load_maps(snapshot, formatting=False)
+            maps = load_maps(snapshot, formatting=True)
         result = locate_matches(
             maps, query, use_regex=use_regex, case_sensitive=case_sensitive, max_results=max_results, match_offset=match_offset
         )

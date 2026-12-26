@@ -129,7 +129,7 @@ def build_outline(maps: dict, *, max_sections: int = MAX_SECTIONS) -> dict:
         span = body[entry["index"] : end + 1]
         table_locators = [
             {"table": table["locator"], "rows": table["rows"], "cols": table["cols"],
-             "caption": table.get("caption_text") or table.get("preceding_paragraph_text") or ""}
+             "caption": table.get("caption_text") or ""}
             for anchor in range(entry["index"], end + 1)
             for table in tables_by_anchor.get(anchor, [])
         ]
@@ -232,7 +232,7 @@ def read_section(
                         "table": table["locator"],
                         "rows": table["rows"],
                         "cols": table["cols"],
-                        "caption": table.get("caption_text") or table.get("preceding_paragraph_text") or "",
+                        "caption": table.get("caption_text") or "",
                         "grid": table_grid(table),
                     }
                 )

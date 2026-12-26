@@ -41,7 +41,7 @@ Not triggers: "feels big enough", "phase docs exist", docs/tests-only commits.
 1. `python3 scripts/promotion_gate.py` -> `PROMOTE_RECOMMENDED (P<next>)` (or the owner chose to promote).
 2. Edit `server_p2.py` `P2_VERSION` + `core.PHASE` (and `hwpx_mcp/orchestration/p418_product.py` `PRODUCT`/`PHASE`).
 3. Add the `CHANGELOG.md` entry and update the first bullet of `PRODUCT_AUTHORITY.md` -> `## Current product line`.
-4. Update the version-pinned assertions that would otherwise fail CI: `scripts/verify_production_boundary.py` allowed set, `scripts/p418_release_smoke.py`, and the workflow lines in `.github/workflows/{p1-ci,p414-ci,p415-ci,p418-ci,p1-remote}.yml` (owner-side edit; the GitHub App has no `workflows` permission). Re-run `python3 scripts/promotion_gate.py` -> must print `OK`; commit; `git tag -a p<phase> -m "<P2_VERSION>"`; push with the tag.
+4. Update the version-pinned assertions that would otherwise fail CI. The strict-TypeScript preflight lists them mechanically — compile `contracts/version_pins.ts` + `scripts/version_pin_cli.ts` (`tsc --strict --target ES2022 --module commonjs --rootDir . --outDir .tmp/version-pin-ts`), then `node .tmp/version-pin-ts/scripts/version_pin_cli.js --repo . --to <P2_VERSION>`: it names every executable file that still pins the old identity (`server_p2.py`, `hwpx_mcp/orchestration/p418_product.py`, `scripts/verify_production_boundary.py`, `scripts/p418_release_smoke.py`, `Dockerfile`, `tests/test_client.py`, and the workflow lines in `.github/workflows/{p1-ci,p414-ci,p415-ci,p418-ci,p1-remote}.yml` — workflow edits are owner-side; the GitHub App has no `workflows` permission) and exits 0 only when each names the target; after the bump `--from <old version>` lists leftovers. Re-run `python3 scripts/promotion_gate.py` -> must print `OK`; commit; `git tag -a p<phase> -m "<P2_VERSION>"`; push with the tag.
 
 Render deploy, native Hancom acceptance and a stable GitHub Release remain separate gates (`docs/RELEASE_OPERATIONS.md`). A promotion never claims deployment.
 
@@ -56,28 +56,37 @@ HOLD (P4.32) — waiting for owner review — @<HEAD short sha>
 
 The gate returns `HOLD_RECORDED` only for that exact HEAD; any new commit expires the HOLD and asks again.
 
-## 6. Token-frugal research workflow (SQL index, stdlib only)
+## 6. Token-frugal research workflow (Rust structured index, zero-dependency)
 
-Use SQL when the question spans **> 16 KB docs or > 200 files**; otherwise native read/grep is cheaper.
+Use the index when the question spans **> 16 KB docs or > 200 files**; otherwise native read/grep is cheaper. `rust/repo_index` is std-only (no crates), keeps its store OUTSIDE the repo and never writes to the tree:
 
 ```sh
-# once per session; DB stays OUTSIDE the repo
-python3 research_sql.py index <repo> --db /tmp/research.db
+cargo build --release --manifest-path rust/repo_index/Cargo.toml
+RI=rust/repo_index/target/release/repo-index
 
-python3 research_sql.py fts "hwpx_patch" -k 3 --budget 4096 --content snippet --format compact --db /tmp/research.db
-python3 research_sql.py symbols --name hwpx_patch --lang python --limit 10 --db /tmp/research.db
-python3 research_sql.py query --sql "SELECT kind, COUNT(*), SUM(size) FROM files GROUP BY kind" --db /tmp/research.db
-python3 research_sql.py checkpoint --db /tmp/research.db      # < 2 KB resume card
-python3 research_sql.py check-fresh --db /tmp/research.db     # (size, mtime) -> re-hash changed only
+$RI index . --store /tmp/repo.idx                                 # 888 files -> ~5,300 chunks, ~5,500 symbols
+$RI search "hwpx_patch" --store /tmp/repo.idx -k 3 --budget 4096  # path:line + snippet, BM25, hard budget
+$RI symbols hwpx_patch --store /tmp/repo.idx                      # definition file:line [kind], ~60 B
+$RI stats --store /tmp/repo.idx [--json]
+$RI check-fresh . --store /tmp/repo.idx                           # (size, mtime) -> hash only changed files; exit 1 if stale/new/missing
+$RI checkpoint --store /tmp/repo.idx                              # < 2 KB resume card
 ```
 
 - Read only the top 3-5 hits and only the file at the returned line. Never dump a whole doc that a query can answer.
 - At a session boundary, carry the `< 2 KB` checkpoint, not a prose summary of the repo.
-- Numbers quoted in docs must match a SQL re-aggregation of the index.
+- Numbers quoted in docs must match a re-aggregation of the index (`stats`).
 - Stale slice -> re-index; never quote a stale section.
+- The earlier Python prototype (`research_sql.py`) is not shipped in this repository; the Rust CLI above is the in-repo implementation.
 
 ## 7. Entry-doc budget
 
 - `CLAUDE.md` <= 5 KB, `README.md` <= 12 KB, `## Current product line` block <= 2 KB (one screen).
 - That block always states: served version + phase, last bump sha/date, gate verdict, next action.
 - Deep detail goes to `docs/` or Drive, not the repository root.
+
+## 8. Language and scope defaults (Ponytail)
+
+- **New repo tooling** (gates, indexes, preflights, visual generators): Rust under `rust/` (std-only; no crates unless measured necessary) or strict TypeScript (`contracts/*.ts` + `scripts/*_cli.ts`, `tsc --strict`). Python stays for the product server (`server_p2.py`, `hwpx_mcp/**`).
+- **Only what the problem needs**: extend an existing tool or argument before adding a new one. No dependency, generated artifact or store in the repository root; temporary stores live in `/tmp` or git-ignored `.tmp/` and are deleted after use.
+- **Summary-first reads**: answer with a gate verdict, a `repo-index search/symbols` result or a bounded slice before opening a whole file.
+- **Zero-drift preflight for a version push**: `python3 scripts/promotion_gate.py` (books) and the version-pin preflight in section 4 (executable pins) are green in the same push as the bump.

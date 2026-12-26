@@ -6,6 +6,7 @@ The product is a remote MCP server that lets a person make and edit Hangul docum
 - `main` only. No feature branches, PRs, history rewrite or commits made by GitHub Actions. Branch deletion is the owner's.
 - Author and Committer: `WhoSia <71053804+WhoSia@users.noreply.github.com>`. No `Co-Authored-By` or other AI trailer. Check `git log -1 --format='%an <%ae> | %cn%n%B'` after committing.
 - Small complete commits, pushed often. No new numbered phase labels; describe the change.
+- New repo tooling (gates, indexes, preflights, visual generators) goes in Rust under `rust/` (std-only) or strict TypeScript (`contracts/*.ts` + `scripts/*_cli.ts`), not Python; product server code stays Python. Version bump checks: `scripts/promotion_gate.py` + the version-pin preflight in `docs/PROMOTION_AND_SQL_WORKFLOW.md`.
 - This repository is public: no private documents, chat logs or third-party HWP files in it.
 
 ## What the deployed server is

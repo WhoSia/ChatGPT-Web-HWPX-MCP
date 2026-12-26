@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" width="1240" height="820" role="img" aria-labelledby="am-title am-desc" font-family="'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',system-ui,sans-serif">
+<title id="am-title">ChatGPT Web HWPX MCP — architecture map</title>
+<desc id="am-desc">MCP client to Render gateway, compact 18-tool surface, engines, durable Postgres stores, promotion gate and SQL research index flow.</desc>
+<defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b85"/></marker><marker id="arwr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c62828"/></marker></defs>
+<rect width="1240" height="820" fill="#ffffff"/>
+<text x="48" y="34" font-size="21" font-weight="700" fill="#1d2433">ChatGPT Web HWPX MCP — 아키텍처 · 도구 표면 · SQL 인덱스 흐름</text>
+<text x="48" y="56" font-size="12.5" fill="#5a6475">실측 소스: HEAD afac9cc (2026-12-26) · HWPX_SURFACE=compact · 도구 18개 / 프롬프트 6개 · 서빙 버전 0.43.0-p4.18 (P4.18)</text>
+<rect x="48" y="74" width="250" height="86" rx="10" fill="#f7f9fd" stroke="#c9d2e3" stroke-width="1.4"/>
+<text x="62" y="96" font-size="13" font-weight="700" fill="#1d2433">MCP Client</text>
+<text x="62" y="116" font-size="11.3" fill="#2a3342">ChatGPT · Claude</text>
+<text x="62" y="132" font-size="11.3" fill="#5a6475">로컬 stdio / 브라우저 업로드</text>
+<text x="62" y="148" font-size="11.3" fill="#5a6475">Tools + Prompts 호출</text>
+<line x1="298" y1="117" x2="424" y2="117" stroke="#5b6b85" stroke-width="1.6" marker-end="url(#arw)"/>
+<text x="361" y="106" font-size="10.4" fill="#5a6475" text-anchor="middle">HTTPS /mcp · OAuth 2.1</text>
+<text x="361" y="134" font-size="10.4" fill="#5a6475" text-anchor="middle">hwpx · offline_access</text>
+<rect x="430" y="74" width="762" height="86" rx="10" fill="#eef4ff" stroke="#b9ccf5" stroke-width="1.4"/>
+<text x="444" y="96" font-size="13" font-weight="700" fill="#1d2433">Render gateway — chatgpt-web-hwpx-mcp-p0.onrender.com (Docker, free 512 MB)</text>
+<text x="444" y="116" font-size="11.3" fill="#2a3342">routes: /mcp · /upload (signed single-use ticket, 10분, 8 MB) · /pdf · /health</text>
+<text x="444" y="132" font-size="11.3" fill="#2a3342">OAuth: DurableOAuthStore (Postgres) — offline_access · refresh 폐기 수리 (P0)</text>
+<text x="444" y="148" font-size="11.3" fill="#2a3342">TLS 종단 → FastMCP(streamable HTTP) → server_p2.py core</text>
+<rect x="404" y="186" width="788" height="84" rx="10" fill="#fff8ec" stroke="#e5c78f" stroke-width="1.4"/>
+<text x="418" y="208" font-size="13" font-weight="700" fill="#1d2433">server_p2.py — HWPX core (314 KB, 398 symbols)</text>
+<text x="418" y="228" font-size="11.3" fill="#b3261e" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">P2_VERSION = &quot;0.43.0-p4.18&quot;   core.PHASE = &quot;P4.18&quot;   ← 2026-10-07(990dd9f) 이후 미변경</text>
+<text x="418" y="244" font-size="11.3" fill="#2a3342">revision-guarded edit pipeline · validate_hwpx_package · ingest · _delivery_after_commit</text>
+<text x="418" y="260" font-size="11.3" fill="#2a3342">stale revision 거부 · 모든 수정은 새 revision (hwpx_restore로 되돌림)</text>
+<line x1="760" y1="160" x2="760" y2="182" stroke="#5b6b85" stroke-width="1.6" marker-end="url(#arw)"/>
+<rect x="48" y="186" width="340" height="496" rx="10" fill="#f3fbf7" stroke="#9fd3bd" stroke-width="1.5"/>
+<text x="62" y="208" font-size="13" font-weight="700" fill="#0b5d4b">HWPX_SURFACE=compact — 도구 18 · 프롬프트 6</text>
+<text x="62" y="224" font-size="10.3" fill="#4b5a66">Dockerfile 고정 · 레거시 수백 개 도구 대체 (2026-12-23~24)</text>
+<text x="62" y="248" font-size="11.5" font-weight="700" fill="#0b5d4b">Everyday 9 (compact_surface.py)</text>
+<text x="70" y="265" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_create</text>
+<text x="70" y="280" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_download</text>
+<text x="70" y="295" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_edit</text>
+<text x="70" y="310" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_fill</text>
+<text x="70" y="325" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_form</text>
+<text x="70" y="340" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_preview</text>
+<text x="70" y="355" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_read</text>
+<text x="70" y="370" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_restore</text>
+<text x="70" y="385" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_upload_link</text>
+<text x="62" y="408" font-size="11.5" font-weight="700" fill="#0b5d4b">Agentic 9 (compact_agentic.py)</text>
+<text x="70" y="425" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_compare</text>
+<text x="70" y="440" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_extract</text>
+<text x="70" y="455" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_fill_form</text>
+<text x="70" y="470" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_find</text>
+<text x="70" y="485" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_form_schema</text>
+<text x="70" y="500" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_lint</text>
+<text x="70" y="515" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_outline</text>
+<text x="70" y="530" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_patch</text>
+<text x="70" y="545" font-size="11.2" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· hwpx_table</text>
+<text x="62" y="568" font-size="11.5" font-weight="700" fill="#0b5d4b">Prompts 6 (agentic/prompts.py)</text>
+<text x="70" y="584" font-size="10.4" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· official_draft_to_form · form_review_checklist</text>
+<text x="70" y="598" font-size="10.4" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· report_version_diff · meeting_notes_to_table</text>
+<text x="70" y="612" font-size="10.4" fill="#1f2a37" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">· long_document_digest · safe_bulk_edit</text>
+<text x="62" y="634" font-size="10.6" fill="#2a3342">tool schema 10,530 B + instructions 1,510 B</text>
+<text x="62" y="649" font-size="10.6" fill="#2a3342">≈ 3,010 tokens (4 B/token 가정)</text>
+<line x1="388" y1="228" x2="400" y2="228" stroke="#5b6b85" stroke-width="1.6" marker-end="url(#arw)"/>
+<rect x="404" y="290" width="384" height="140" rx="10" fill="#f4f6fe" stroke="#c4cdf0" stroke-width="1.4"/>
+<text x="418" y="312" font-size="13" font-weight="700" fill="#1d2433">Engines</text>
+<text x="418" y="332" font-size="11.3" fill="#2a3342">python-hwpx — native HWPX 편집 (6.4~6.x)</text>
+<text x="418" y="348" font-size="11.3" fill="#2a3342">rhwp (WASM under Node) — 페이지 렌더 · .hwp→.hwpx</text>
+<text x="418" y="364" font-size="11.3" fill="#2a3342">resvg — 페이지 이미지 PNG 래스터화</text>
+<text x="418" y="380" font-size="11.3" fill="#2a3342">HWP5 reader — 레거시 .hwp 바이너리 파싱</text>
+<text x="418" y="396" font-size="11.3" fill="#2a3342">p425 report presets · p426 equation dialect</text>
+<text x="418" y="412" font-size="11.3" fill="#2a3342">render은 직렬화 (512 MB 인스턴스 메모리 예산)</text>
+<line x1="596" y1="270" x2="596" y2="286" stroke="#5b6b85" stroke-width="1.6" marker-end="url(#arw)"/>
+<rect x="804" y="290" width="388" height="140" rx="10" fill="#f4f6fe" stroke="#c4cdf0" stroke-width="1.4"/>
+<text x="818" y="312" font-size="13" font-weight="700" fill="#1d2433">Delivery &amp; preview</text>
+<text x="818" y="332" font-size="11.3" fill="#2a3342">revision store — 리비전별 sha256 · bytes</text>
+<text x="818" y="348" font-size="11.3" fill="#2a3342">signed links (900 s) — hwpx / pdf(이미지 PDF)</text>
+<text x="818" y="364" font-size="11.3" fill="#2a3342">hwpx_preview → page PNG (revision·digest)</text>
+<text x="818" y="380" font-size="11.3" fill="#2a3342">hwpx_patch: dry_run diff → all-or-nothing commit</text>
+<text x="818" y="396" font-size="11.3" fill="#2a3342">hwpx_find: revision-bound continuation</text>
+<text x="818" y="412" font-size="11.3" fill="#2a3342">hwpx_table: markdown · totals · fill · sort</text>
+<line x1="788" y1="360" x2="800" y2="360" stroke="#5b6b85" stroke-width="1.6" marker-end="url(#arw)"/>
+<rect x="404" y="446" width="384" height="132" rx="10" fill="#f6f8f9" stroke="#cbd6d9" stroke-width="1.4"/>
+<text x="418" y="468" font-size="13" font-weight="700" fill="#1d2433">Postgres (durable)</text>
+<text x="418" y="488" font-size="11.3" fill="#2a3342">DurableOAuthStore — OAuth 토큰 · refresh</text>
+<text x="418" y="504" font-size="11.3" fill="#2a3342">DocumentStore — 문서 · revision 1..N · sha256</text>
+<text x="418" y="520" font-size="11.3" fill="#2a3342">p414_evidence_store.sql — 증거 스토어</text>
+<text x="418" y="536" font-size="11.3" fill="#2a3342">연결 재사용 (기동마다 connect 금지) — P0 수리</text>
+<text x="418" y="552" font-size="11.3" fill="#2a3342">스키마: additive migration only</text>
+<rect x="804" y="446" width="388" height="132" rx="10" fill="#fff5f5" stroke="#e3a8a8" stroke-width="1.4"/>
+<text x="818" y="468" font-size="13" font-weight="700" fill="#8c1d18">Version gate — promotion_gate.py</text>
+<text x="818" y="488" font-size="11.3" fill="#b3261e" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">served 0.43.0-p4.18 · P4.18 (bump 990dd9f)</text>
+<text x="818" y="504" font-size="11.3" fill="#b3261e" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">verdict: PROMOTE_RECOMMENDED (P5.0)</text>
+<text x="818" y="520" font-size="11.3" fill="#2a3342">trigger: behavioral 411 ≥ 5 · +18 tools · +6 prompts · surface break</text>
+<text x="818" y="536" font-size="11.3" fill="#2a3342">drift: docs P4.31 &gt; P4.18 · CHANGELOG 없음 · AUTHORITY 미기술</text>
+<text x="818" y="552" font-size="11.3" fill="#2a3342" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">next: 1.0.0-p5.0 (P5.0) · --minor → P4.32</text>
+<line x1="786" y1="512" x2="800" y2="512" stroke="#c62828" stroke-width="1.4" marker-end="url(#arwr)"/>
+<rect x="404" y="594" width="788" height="88" rx="10" fill="#f0fbf8" stroke="#9bd3c4" stroke-width="1.4"/>
+<text x="418" y="616" font-size="13" font-weight="700" fill="#1d2433">SQL 리서치 인덱스 흐름 — research_sql.py (stdlib SQLite/FTS5, zero-config, 읽기 전용)</text>
+<text x="418" y="636" font-size="11.3" fill="#2a3342" font-family="'JetBrains Mono','SFMono-Regular','Consolas',monospace">index &lt;repo&gt; → files 896 · doc chunks 799 · symbols 11,593 · workflows 48 · json 380 · DB 3,842,048 B · 1682 ms</text>
+<text x="418" y="652" font-size="11.3" fill="#2a3342">fts &quot;term&quot; -k 3 --budget 4096 → top-3 스니펫 0.7–1.0 KB (≈60 ms) · symbols --name → 58 B · checkpoint → 370 B (&lt;2 KB)</text>
+<text x="418" y="668" font-size="11.3" fill="#2a3342">freshness: (size, mtime) → 바뀐 파일만 sha256 재해시 · 낡은 섹션은 거부 · 한글 접두(*)/trigram 폴백</text>
+<rect x="48" y="696" width="1144" height="56" rx="10" fill="#f6f8fc" stroke="#d5dbe7"/>
+<text x="66" y="718" font-size="11.8" fill="#2a3342">실측 @ afac9cc · commits 3,397 (first-parent 2,468) · tracked 896 files · tests 237 files / 1,398 test_* functions · markdown 80 files / 445,995 B</text>
+<text x="66" y="738" font-size="11.8" fill="#2a3342">entry docs: README 12,185 B · PRODUCT_AUTHORITY 14,657 B · CLAUDE.md 4,661 B · docs/FEATURE_CATALOG 13,774 B — 엔트리 문서가 커서 버전 규칙이 묻힘</text>
+<text x="48" y="784" font-size="10.2" fill="#6b7485">source: data/repo_facts.json · data/promotion_gate_live.json · sql_benchmark/results.json · 의존성 0 · 외부 요청 0</text>
+<text x="1192" y="784" font-size="10.2" fill="#6b7485" text-anchor="end">verified read-only on WhoSia/ChatGPT-Web-HWPX-MCP</text>
+</svg>

@@ -363,7 +363,7 @@ def _native_outline_heading_text(text: str) -> tuple[str, str | None]:
     return normalized, text[:match.end()].strip()
 
 
-def _materialize_blocks(document: HwpxDocument, blocks: list[dict], *, profile: dict | None = None) -> dict[str, dict]:
+def _materialize_blocks(document: HwpxDocument, blocks: list[dict], *, profile: dict | None = None, preset: str = "default") -> dict[str, dict]:
     bindings: dict[str, dict] = {}
     list_groups: dict[tuple[str, int, str], list[str]] = {}
     table_index = 0
@@ -436,6 +436,29 @@ def _materialize_blocks(document: HwpxDocument, blocks: list[dict], *, profile: 
                         raise ValueError("table.cells rows must be lists")
                     for col, value in enumerate(row[:cols]):
                         table.cell(r, col).set_text(str(value))
+            if preset == "polished-report" and block.get("first_row_header"):
+                # New report tables only: semantic header, readable cell padding.
+                # Template edits never pass through this authoring path.
+                hp = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+                for position in table.iter_grid():
+                    if not position.is_anchor:
+                        continue
+                    r, col = position.anchor
+                    cell = position.cell
+                    margin = cell.element.find(f"{hp}cellMargin")
+                    if margin is None:
+                        margin = cell.element.makeelement(f"{hp}cellMargin", {})
+                        cell.element.append(margin)
+                    for side, value in {"left": 400, "right": 400, "top": 250, "bottom": 250}.items():
+                        margin.set(side, str(value))
+                    cell.element.set("hasMargin", "1")
+                    if r == 0:
+                        table.set_cell_shading(r, col, "#E8EDF3")
+                        for paragraph in cell.paragraphs:
+                            for run in paragraph.element.findall(f"{hp}run"):
+                                ref = document.styles.ensure_run(bold=True, base_char_pr_id=run.get("charPrIDRef"))
+                                run.set("charPrIDRef", str(ref))
+                table.mark_dirty()
             _add_caption(table, block)
             bindings[block_id] = {
                 "kind": kind,
@@ -818,7 +841,7 @@ def compose_document_plan(
             shutil.copy2(template_path, candidate)
             document = HwpxDocument.open(str(candidate))
         try:
-            materialized = _materialize_blocks(document, normalized["blocks"], profile=normalized.get("style_profile"))
+            materialized = _materialize_blocks(document, normalized["blocks"], profile=normalized.get("style_profile"), preset=normalized["preset"])
             _save_document(document, candidate, candidate)
         finally:
             document.close()

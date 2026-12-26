@@ -135,7 +135,7 @@ def markdown_to_rich_plan(markdown: str) -> dict:
             if len(rows) > 200:
                 raise ValueError("MARKDOWN_TABLE_ROWS_INVALID")
             blocks.append({"type": "table", "rows": len(rows),
-                           "cols": width, "cells": rows})
+                           "cols": width, "cells": rows, "first_row_header": True})
             continue
         paragraph = [re.sub(r"^\s*>\s?", "", line).strip()]
         i += 1

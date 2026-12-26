@@ -95,3 +95,22 @@ def test_agentic_module_exports_are_importable():
         imported = __import__(f"hwpx_mcp.agentic.{module}", fromlist=["*"])
         assert imported is not None
     assert Path(compact_agentic.__file__).name == "compact_agentic.py"
+
+
+def test_authoring_skill_routes_to_registered_compact_tools():
+    import re
+
+    root = Path(__file__).resolve().parents[1] / "skills" / "hwpx-authoring"
+    skill = (root / "SKILL.md").read_text()
+    route = skill.split("## Route by available tools", 1)[1].split("## Design constitution", 1)[0]
+    app = _App()
+    compact_surface.register_tools(app)
+    register_agentic_tools(app)
+    names = {tool.name for tool in asyncio.run(app.core.mcp.list_tools())}
+    assert set(re.findall(r"\b(?:hwpx_[a-z_]+)\b", route)) == names
+    legacy = root / "references" / "extended-authoring-routes.md"
+    assert legacy.is_file()
+    assert "create_rich_document_and_deliver" in legacy.read_text()
+    assert "create_rich_document_and_deliver" not in route
+    for match in re.findall(r"\]\(([^)]+\.md)\)", legacy.read_text()):
+        assert (legacy.parent / match).is_file(), match

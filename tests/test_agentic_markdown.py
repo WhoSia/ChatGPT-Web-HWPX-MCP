@@ -61,3 +61,30 @@ class MarkdownViewTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_registered_read_honors_query_and_table_omission(tmp_path):
+    from agentic_support import FakeApp, call_tool, payload
+    from hwpx_mcp.document.p2_document import build_document_map
+    from hwpx_mcp.document.p28_tables import build_table_map
+    from hwpx_mcp.document.p210_equations import build_equation_map
+    from hwpx_mcp.interfaces.compact_surface import register_tools
+
+    app = FakeApp(tmp_path)
+    app.build_document_map = build_document_map
+    app.build_table_map = build_table_map
+    app.build_equation_map = build_equation_map
+    register_tools(app)
+    doc = app.add_document(build_messy_document(tmp_path / "query.hwpx"))
+    for section in ("", "s1"):
+        args = {"document_id": doc, "section": section, "query": "지역",
+                "include_tables": False, "limit": 200}
+        json_view = payload(call_tool(app, "hwpx_read", args))
+        markdown = payload(call_tool(app, "hwpx_read", {**args, "format": "markdown"}))
+        assert len(json_view["paragraphs"]) == 1
+        assert "지역" in json_view["paragraphs"][0]["text"]
+        assert json_view["tables"] == []
+        assert "지역 주민" in markdown["markdown"]
+        assert "담당자:" not in markdown["markdown"]
+        assert not markdown["markdown"].startswith("#")
+        assert markdown["tables_included"] == 0

@@ -123,10 +123,10 @@ def _resolve_table(tables: list[dict], reference) -> dict:
     raise ValueError(f"UNKNOWN_TABLE: {reference!r}; use a locator from hwpx_read/hwpx_outline or a 0-based index")
 
 
-def read_outline_section(app, document_id: str, section: str, offset: int = 0, limit: int = 120) -> dict:
+def read_outline_section(app, document_id: str, section: str, offset: int = 0, limit: int = 120, *, query: str = "", include_tables: bool = True) -> dict:
     metadata, path = app._owned_document(document_id)
     maps = load_maps(path, formatting=True)
-    reading = read_section(maps, section, offset=offset, limit=limit)
+    reading = read_section(maps, section, offset=offset, limit=limit, query=query, include_tables=include_tables)
     return {
         "document_id": document_id,
         "revision": int(metadata["revision"]),

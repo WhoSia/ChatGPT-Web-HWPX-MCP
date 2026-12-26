@@ -213,11 +213,14 @@ def register_tools(app) -> None:
     @tool
     def hwpx_read(
         document_id: str, query: str = "", offset: int = 0, limit: int = 80, section: str = "",
-        format: str = "json",
+        format: str = "json", include_tables: bool = True,
     ) -> dict:
         """Read body paragraphs and tables with the addresses hwpx_edit takes.
 
-        query keeps only paragraphs containing it. Use offset for long files.
+        query keeps only paragraphs containing it in either format; tables are not
+        filtered by query. Set include_tables=false to omit grids (especially large
+        documents). JSON pages count matching paragraphs; Markdown pages count body
+        positions before filtering. Use offset for long files.
         section="s3" (an id from hwpx_outline) reads only that section's paragraphs
         and tables - preferred for long documents instead of reading everything.
         format="markdown" returns the same range as one Markdown text in reading
@@ -232,7 +235,7 @@ def register_tools(app) -> None:
             reading = read_markdown(
                 load_maps(path, formatting=True),
                 equation_map=app.build_equation_map(path),
-                section=section, offset=offset, limit=limit,
+                section=section, offset=offset, limit=limit, query=query, include_tables=include_tables,
             )
             return {"document_id": document_id, "revision": int(metadata["revision"]),
                     "filename": metadata.get("filename"), **reading}
@@ -241,7 +244,7 @@ def register_tools(app) -> None:
         if section:
             from hwpx_mcp.interfaces.compact_agentic import read_outline_section
 
-            return read_outline_section(app, document_id, section, offset=offset, limit=limit)
+            return read_outline_section(app, document_id, section, offset=offset, limit=limit, query=query, include_tables=include_tables)
         metadata, path = app._owned_document(document_id)
         math: dict[str, list[str]] = {}
         for equation in app.build_equation_map(path)["equations"]:
@@ -254,7 +257,7 @@ def register_tools(app) -> None:
             and (p["text"].strip() or p["locator"] in math) and query in p["text"]
         ]
         tables = []
-        for table in app.build_table_map(path)["tables"]:
+        for table in app.build_table_map(path)["tables"] if include_tables else []:
             grid = [[None] * table["cols"] for _ in range(table["rows"])]
             for cell in table["cells"]:
                 grid[cell["row"]][cell["col"]] = cell["text"]

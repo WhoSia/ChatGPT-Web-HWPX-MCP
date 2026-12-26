@@ -49,6 +49,8 @@ def document_markdown(
     start: int = 0,
     end: int | None = None,
     with_locators: bool = True,
+    query: str = "",
+    include_tables: bool = True,
 ) -> dict:
     """Markdown for body paragraphs ``start..end`` (inclusive), tables in place."""
     document_map = maps["document"]
@@ -60,14 +62,14 @@ def document_markdown(
 
     anchored: dict[int, list[dict]] = {}
     floating: list[dict] = []
-    for table in maps["tables"].get("tables", []):
+    for table in maps["tables"].get("tables", []) if include_tables else []:
         anchor = table_anchor_body_index(document_map, table)
         if anchor is None:
             floating.append(table)
         else:
             anchored.setdefault(anchor, []).append(table)
 
-    title_seen = False
+    title_index = next((i for i, p in enumerate(body) if str(p.get("text", "")).strip()), -1)
     lines: list[str] = []
     tables_written = 0
     for index in range(max(0, start), end + 1):
@@ -75,7 +77,7 @@ def document_markdown(
         text = " ".join(str(paragraph.get("text", "")).split())
         locator = paragraph["locator"]
         equations = math.get(locator, [])
-        if text or equations:
+        if (text or equations) and (not query or query in str(paragraph.get("text", ""))):
             style = (formatting.get(locator) or {}).get("style_property")
             heading = detect_heading(text, style) if text else None
             unplaced = equations
@@ -89,11 +91,10 @@ def document_markdown(
             if heading is not None:
                 level = min(6, int(heading["level"]) + 1)
                 lines.append(f"{'#' * level} {text}{suffix}{tag}")
-            elif not title_seen and start == 0 and text:
+            elif index == title_index and start == 0 and text:
                 lines.append(f"# {text}{suffix}{tag}")
             else:
                 lines.append(f"{text}{suffix}")
-            title_seen = True
             lines.append("")
         global_index = paragraph.get("body_global_index")
         for table in anchored.get(int(global_index) if global_index is not None else -1, []):
@@ -120,7 +121,7 @@ def document_markdown(
 
 
 def read_markdown(maps: dict, *, equation_map: dict | None, section: str = "", offset: int = 0,
-                  limit: int = 80) -> dict:
+                  limit: int = 80, query: str = "", include_tables: bool = True) -> dict:
     """Paging rules match the JSON view: ``offset``/``limit`` count body paragraphs."""
     limit = max(1, min(int(limit), 400))
     offset = max(0, int(offset))
@@ -132,7 +133,7 @@ def read_markdown(maps: dict, *, equation_map: dict | None, section: str = "", o
         start = offset
         stop = len(body_paragraphs(maps["document"])) - 1
     end = min(stop, start + limit - 1)
-    result = document_markdown(maps, equation_map=equation_map, start=start, end=end)
+    result = document_markdown(maps, equation_map=equation_map, start=start, end=end, query=query, include_tables=include_tables)
     result["more"] = end < stop
     if result["more"]:
         result["next_offset"] = (end + 1) - (int(entry["start_paragraph"]) if section else 0)

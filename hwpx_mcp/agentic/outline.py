@@ -194,6 +194,7 @@ def read_section(
     offset: int = 0,
     limit: int = 120,
     include_tables: bool = True,
+    query: str = "",
 ) -> dict:
     """Read one outline section: its paragraphs (with locators) and tables."""
     outline_data, entry = resolve_section(maps, section_id)
@@ -208,6 +209,8 @@ def read_section(
     for paragraph in span:
         locator = paragraph["locator"]
         inline_text = inline.get(locator, {}).get("inline_text", paragraph.get("text", ""))
+        if query and query not in inline_text:
+            continue
         paragraphs.append(
             {
                 "at": locator,

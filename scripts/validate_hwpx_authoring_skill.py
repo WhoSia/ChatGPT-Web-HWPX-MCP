@@ -103,11 +103,22 @@ def validate() -> list[str]:
     if not _balanced_fences(text):
         failures.append("SKILL.md has unbalanced fenced code blocks")
 
+    # The compact surface is what SKILL.md routes; the full-surface tools and lane
+    # references are routed from the extended routes file that SKILL.md links.
+    extended_name = "references/extended-authoring-routes.md"
+    extended_path = SKILL_ROOT / extended_name
+    routing = text
+    if f"]({extended_name})" not in text or not extended_path.is_file():
+        failures.append(f"SKILL.md does not route to required reference: {extended_name}")
+    else:
+        routing += extended_path.read_text(encoding="utf-8")
+
     for relative in REQUIRED_REFERENCES:
         path = SKILL_ROOT / relative
         if not path.is_file():
             failures.append(f"missing required skill reference: {relative}")
-        if f"]({relative})" not in text:
+        name = relative.removeprefix("references/")
+        if f"]({relative})" not in routing and f"]({name})" not in routing:
             failures.append(f"SKILL.md does not route to required reference: {relative}")
 
     for target in _local_markdown_links(text):
@@ -139,7 +150,7 @@ def validate() -> list[str]:
     }
     combined_tool_source = "\n".join(tool_sources.values())
     for tool in REQUIRED_TOOL_NAMES:
-        if tool not in text:
+        if tool not in routing:
             failures.append(f"skill routing omits required tool: {tool}")
         if not re.search(
             rf"(?m)^\s*def\s+{re.escape(tool)}\s*\(",

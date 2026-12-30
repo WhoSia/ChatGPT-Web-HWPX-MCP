@@ -13,6 +13,8 @@ assert.strictEqual(scan("900101-1234567")[0].masked, "900101-1******");
 assert.deepStrictEqual(kinds("901301-1234567"), [], "month 13 is not a birth date");
 assert.strictEqual(scan("연락처 010-1234-5678")[0].masked, "010-****-5678");
 assert.deepStrictEqual(kinds("02-123-4567, 055 123 4567"), ["phone", "phone"]);
+assert.strictEqual(scan("0502-384-5344")[0].masked, "050*-***-5344", "virtual fax numbers");
+assert.deepStrictEqual(kinds("1577-0990"), [], "a representative number is not personal");
 assert.deepStrictEqual(kinds("hong.gildong@example.co.kr"), ["email"]);
 assert.deepStrictEqual(kinds("4111-1111-1111-1111"), ["card"]);
 assert.deepStrictEqual(kinds("4111-1111-1111-1112"), []);

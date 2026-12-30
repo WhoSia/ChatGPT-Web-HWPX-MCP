@@ -27,6 +27,7 @@ from hwpx_mcp.agentic.form_schema import (
 )
 from hwpx_mcp.agentic.lint import ALL_CHECKS, lint_document, plan_autofix_operations
 from hwpx_mcp.agentic.maps import load_maps, table_grid
+from hwpx_mcp.agentic.pii import mask_pii, scan_pii
 from hwpx_mcp.agentic.outline import build_outline, locate_matches, read_section
 from hwpx_mcp.agentic.patch import (
     apply_patch_to_candidate,
@@ -105,6 +106,27 @@ def _commit_candidate(
     if extra:
         payload.update(extra)
     return app._delivery_after_commit(document_id, new_revision, 900, workflow, extra=payload)
+
+
+def _lint_pii(app, document_id: str, metadata: dict, path: Path, current: int, fix: bool):
+    report = scan_pii(path)
+    if not fix or not report["total"]:
+        return {"document_id": document_id, "revision": current, "fixed": False, **report,
+                "next": 'hwpx_lint(checks="pii", fix=true) masks these in a new revision.'}
+    candidate = _candidate_path(path)
+    try:
+        outcome = mask_pii(path, candidate)
+        validation = _validator_for(app, metadata)(candidate)
+        result = _commit_candidate(
+            app, document_id, metadata, candidate, validation, "hwpx_lint",
+            extra={**outcome, "by_kind": report["by_kind"],
+                   "note": "Earlier revisions still hold the original values. "
+                           "Names, addresses and pictures were not checked."},
+        )
+    except Exception:
+        candidate.unlink(missing_ok=True)
+        raise
+    return _with_id(result)
 
 
 def _resolve_table(tables: list[dict], reference) -> dict:
@@ -401,10 +423,19 @@ def register_agentic_tools(app) -> None:
         checks is a comma list (package,fonts,media,placeholders,numbering,dates,
         whitespace,typos,tables,structure) or empty for all. fix=true applies only
         the safe whitespace/typo fixes atomically and returns the new download link.
+
+        checks="pii" (on its own, never part of "all") finds resident, card,
+        business, phone, email, passport, licence and account numbers and shows
+        them masked; with fix=true it masks them in a new revision. Names,
+        addresses and text inside pictures are not detected.
         """
         metadata, path = app._owned_document(document_id)
         current = int(metadata["revision"])
         selected = [c.strip() for c in str(checks or "").split(",") if c.strip()] or None
+        if selected and "pii" in selected:
+            if selected != ["pii"]:
+                raise ValueError('PII_RUNS_ALONE: call hwpx_lint(checks="pii") separately')
+            return _lint_pii(app, document_id, metadata, path, current, fix)
         maps = load_maps(path, formatting=True)
         report = lint_document(path, maps, selected)
         if not fix:

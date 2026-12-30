@@ -133,10 +133,10 @@ docker build -t hwpx-mcp . && docker run --rm -p 8000:8000 \
 python -m pip install -r requirements.txt
 P12_AUTH_DATABASE_URL=postgresql://USER:PASS@localhost:5432/hwpx P12_STATE_SECRET="32자 이상" \
 P1_DOWNLOAD_SECRET="임의 비밀" P11_OAUTH_PASSPHRASE="승인 비밀번호" P1_PUBLIC_BASE_URL=http://localhost:8000 \
-HWPX_SURFACE=compact python server_p2.py
+python -m hwpx_mcp.interfaces.compact_server
 ```
 
-직접 실행에는 Node.js(렌더·`.hwp` 변환)와 P3.45~P3.49 TypeScript 런타임(`.tmp/p345-ts` 등, CI 빌드 단계 참고)이 필요합니다. 없으면 `server_p2` 가 시작 시점에 오류를 냅니다. 그 경우 Docker 이미지를 쓰는 편이 빠릅니다.
+배포 이미지의 `CMD` 와 같은 진입점(`hwpx_mcp.interfaces.compact_server`)이 컴팩트 표면(도구 18개)을 콜드 스타트 때 옛 `server_p2` 도구 목록(시작 시 약 6만 줄)을 불러오지 않고 띄웁니다. 직접 실행에는 Node.js(렌더·`.hwp` 변환)가 필요합니다. 옛 전체 도구 목록은 `python server_p2.py`(CI·회귀용)로 돌리며, 그 경우에만 P3.45~P3.49 TypeScript 런타임(`.tmp/p345-ts` 등)이 필요합니다. Docker 이미지를 쓰는 편이 더 빠릅니다.
 
 ### 5.3 로컬 stdio (Claude Desktop · Claude Code · Codex 등)
 

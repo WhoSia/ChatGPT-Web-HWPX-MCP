@@ -175,4 +175,5 @@ ENV P1_OBJECT_DIR=/tmp/chatgpt-web-hwpx-mcp-p1
 ENV P1_DOC_TTL_SECONDS=1800
 ENV P1_MAX_TEXT_CHARS=100000
 EXPOSE 8000
-CMD ["python", "server_p2.py"]
+# Production serves only the compact surface; the legacy server_p2 tool listing is not imported.
+CMD ["python", "-m", "hwpx_mcp.interfaces.compact_server"]

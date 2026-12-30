@@ -60,8 +60,10 @@ The newer `get_document_workspace` view consolidates revision, history, expiry a
 
 ```bash
 python -m pip install -r requirements.txt
-python server_p2.py
+python -m hwpx_mcp.interfaces.compact_server   # production compact surface (Dockerfile CMD)
 ```
+
+The production entrypoint boots `server` (OAuth/durable documents), registers the `/p418/host/review` human approval route, and serves the eighteen compact tools from `compact_surface` + `compact_core` without importing the legacy `server_p2` tool listing. `python server_p2.py` still starts the historical full tool surface (CI/regression); `HWPX_SURFACE=compact python server_p2.py` gives the same compact listing through the legacy import path.
 
 The local command requires the deployment configuration documented by the runtime; do **not** hardcode OAuth passwords, signing keys, state encryption secrets or PostgreSQL credentials in code, tests, tool arguments or GitHub Actions logs. To connect ChatGPT, use the MCP endpoint with the configured OAuth flow; the browser-based human edit approval uses a separate authenticated host boundary.
 
@@ -69,7 +71,8 @@ The local command requires the deployment configuration documented by the runtim
 
 ```text
 ChatGPT-Web-HWPX-MCP/
-├── server.py, server_p2.py           # Protocol / production entrypoints
+├── server.py, server_p2.py           # Protocol / legacy full-surface entrypoints
+├── hwpx_mcp/interfaces/compact_server.py  # Production compact entrypoint
 ├── hwpx_mcp/security/auth_store.py    # Durable OAuth custody\n├── hwpx_mcp/storage/document_store.py # Durable document custody
 ├── hwpx_mcp/
 │   ├── orchestration/               # Agent workflows, preview, staging

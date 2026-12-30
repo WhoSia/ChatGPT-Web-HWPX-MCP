@@ -3,8 +3,10 @@
 ``server_p2`` registers several hundred tools accumulated over development
 phases; clients pick badly from that and pay for every schema. This replaces
 the listing with a few tools that call the same validated, revision-guarded
-functions. It is on when ``HWPX_SURFACE=compact`` (set in the production
-image); unset keeps the old listing that the phase smokes exercise.
+functions. The production entrypoint is ``hwpx_mcp.interfaces.compact_server``
+(``compact_core`` is its ``app``); ``HWPX_SURFACE=compact python server_p2.py``
+gives the same listing through the legacy module. Unset keeps the old listing
+that the phase smokes exercise.
 """
 from __future__ import annotations
 
@@ -175,7 +177,7 @@ def _with_id(result: CallToolResult) -> CallToolResult:
 
 
 def register_tools(app) -> None:
-    """``app`` is the loaded server_p2 module."""
+    """``app`` provides ``core`` plus the helpers in ``compact_core`` (or the legacy ``server_p2`` module)."""
     core = app.core
 
     def tool(function):

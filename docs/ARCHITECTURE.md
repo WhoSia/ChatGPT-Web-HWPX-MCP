@@ -5,6 +5,7 @@
 | Location | Responsibility |
 | --- | --- |
 | `server.py`, `server_p2.py` | Stable MCP/OAuth host entrypoints; keep thin |
+| `hwpx_mcp/interfaces/compact_server.py` | Production entrypoint (`HWPX_SURFACE=compact`): `compact_surface` + `compact_core` only |
 | `hwpx_mcp/interfaces/` | Public MCP tool registration / resource facades |
 | `hwpx_mcp/orchestration/` | User workflows, previews, admission, approval, document agents |
 | `hwpx_mcp/corpus/` | Regression corpus, intake, semantic/style discovery and registry |

@@ -29,13 +29,12 @@ import server as core  # noqa: E402
 _owner = os.environ.get("HWPX_LOCAL_STDIO_OWNER", "local-stdio") or "local-stdio"
 core._caller_subject = lambda: _owner  # local stdio has no OAuth token context
 
-import server_p2 as app  # noqa: E402
-from hwpx_mcp.interfaces.compact_surface import apply_compact_surface  # noqa: E402
+import hwpx_mcp.interfaces.compact_server as compact_server  # noqa: E402
 
 
 def main() -> None:
-    apply_compact_surface(app)
-    app.core.mcp.run("stdio")
+    compact_server.install_compact_surface()
+    core.mcp.run("stdio")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from hwpx_mcp.delivery.p333_file_delivery import export_revision, handoff
 from hwpx_mcp.forms.blanks import find_blanks, plan_fill
+from hwpx_mcp.interfaces.edit_contract import check_edits
 from hwpx_mcp.interfaces.p425_competitive_workflows import markdown_to_rich_plan
 from hwpx_mcp.render.page_image import hwp_to_hwpx, render_page_png, render_page_review, render_pdf
 
@@ -293,6 +294,7 @@ def register_tools(app) -> None:
         """
         if not edits:
             raise ValueError("EDITS_REQUIRED")
+        check_edits(edits)
         kinds = {"text" if "find" in e else "table" if "table" in e
                  else "memo" if "memo" in e else "paragraph" for e in edits}
         if len(kinds) != 1:

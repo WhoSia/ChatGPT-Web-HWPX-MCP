@@ -446,26 +446,24 @@ def register_agentic_tools(app) -> None:
         if not operations:
             return {"document_id": document_id, "revision": current, "fixed": False, **report,
                     "fix": {"applied": 0, "reason": "NO_SAFE_AUTOFIX: 자동 적용 가능한 공백·오타 항목이 없습니다"}}
-        latest = current
-        applied = 0
-        for start in range(0, len(operations), INLINE_CHUNK):
-            chunk = operations[start:start + INLINE_CHUNK]
-            outcome = app.apply_inline_edits(document_id, latest, chunk)
-            latest = outcome["revision_after"]
-            applied += len(chunk)
-        after_maps = load_maps(path, formatting=True)
-        after_report = lint_document(path, after_maps, selected)
-        result = app._delivery_after_commit(
-            document_id,
-            latest,
-            900,
-            "hwpx_lint",
-            extra={
-                "fixes_applied": applied,
-                "findings_before": report["counts"],
-                "findings_after": after_report["counts"],
-            },
-        )
+        # All chunks go onto one candidate, so there is one new revision or none.
+        # Back to front keeps the offsets of the chunks still to come valid.
+        ordered = operations[::-1]
+        candidate = _candidate_path(path)
+        try:
+            for start in range(0, len(ordered), INLINE_CHUNK):
+                apply_inline_edits_atomic(candidate, ordered[start:start + INLINE_CHUNK],
+                                          expected_revision=current, current_revision=current)
+            validation = _validator_for(app, metadata)(candidate)
+            after_report = lint_document(candidate, load_maps(candidate, formatting=True), selected)
+            result = _commit_candidate(
+                app, document_id, metadata, candidate, validation, "hwpx_lint",
+                extra={"fixes_applied": len(operations), "findings_before": report["counts"],
+                       "findings_after": after_report["counts"]},
+            )
+        except Exception:
+            candidate.unlink(missing_ok=True)
+            raise
         return _with_id(result)
 
     @tool

@@ -133,7 +133,7 @@ jobs:
             sleep 2
           done
           cat /tmp/p414-health.json
-          python -c "import json; x=json.load(open('/tmp/p414-health.json')); assert x['phase'] in {'P4.14','P4.15','P4.16','P4.17','P4.18'} and x['version'] in {'0.39.0-p4.14','0.40.0-p4.15','0.41.0-p4.16','0.42.0-p4.17','0.43.0-p4.18'} and x['p414_evidence']['durable_store_reachable'] is True"
+          python -c "import json,re; q=chr(34); s=open('server_p2.py',encoding='utf-8').read(); v=re.search(rf'^P2_VERSION = {q}([^{q}]+)',s,re.M).group(1); ph=re.search(rf'^core[.]PHASE = {q}([^{q}]+)',s,re.M).group(1); x=json.load(open('/tmp/p414-health.json')); assert x['phase']==ph and x['version']==v and x['p414_evidence']['durable_store_reachable'] is True"
       - name: Full OAuth and MCP lifecycle
         run: python tests/test_client.py
       - if: always()

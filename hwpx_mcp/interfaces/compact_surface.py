@@ -225,8 +225,8 @@ def register_tools(app) -> None:
         as outside_body; edit those with the same addresses or find/replace.
 
         query keeps only paragraphs containing it in either format; tables are not
-        filtered by query. Set include_tables=false to omit grids (especially large
-        documents). JSON pages count matching paragraphs; Markdown pages count body
+        filtered by query and come with the first JSON page only. Set
+        include_tables=false to omit grids (especially large documents). JSON pages count matching paragraphs; Markdown pages count body
         positions before filtering. Use offset for long files.
         section="s3" (an id from hwpx_outline) reads only that section's paragraphs
         and tables - preferred for long documents instead of reading everything.
@@ -265,7 +265,7 @@ def register_tools(app) -> None:
             and (p["text"].strip() or p["locator"] in math) and query in p["text"]
         ]
         tables = []
-        for table in app.build_table_map(path)["tables"] if include_tables else []:
+        for table in app.build_table_map(path)["tables"] if include_tables and offset <= 0 else []:
             grid = [[None] * table["cols"] for _ in range(table["rows"])]
             for cell in table["cells"]:
                 grid[cell["row"]][cell["col"]] = cell["text"]
@@ -276,6 +276,7 @@ def register_tools(app) -> None:
             "document_id": document_id, "revision": int(metadata["revision"]),
             "filename": metadata.get("filename"), "converted_from": metadata.get("converted_from"), "paragraphs": rows[offset:offset + limit],
             "paragraph_total": len(rows), "tables": tables,
+            **({"tables_on_first_page": True} if include_tables and offset > 0 else {}),
             **({"outside_body": extra} if offset == 0 and (extra := outside_body(path, mapped, query=query)) else {}),
             "note": "null in a grid means the cell is covered by a merged cell.",
         }

@@ -124,7 +124,7 @@ class P338RichBuilderTests(unittest.TestCase):
 
             plan = plan_intelligent_template_fill(
                 source,
-                {"name": "김우준", "학교": "창원과학고"},
+                {"name": "홍길동", "학교": "샘플고등학교"},
             )
             self.assertEqual(plan["resolved_fields"], 2)
             self.assertEqual(plan["fields"]["name"]["strategy"], "PLACEHOLDER")
@@ -133,21 +133,21 @@ class P338RichBuilderTests(unittest.TestCase):
             receipt = intelligent_fill_atomic(
                 source,
                 destination,
-                {"name": "김우준", "학교": "창원과학고"},
+                {"name": "홍길동", "학교": "샘플고등학교"},
             )
             self.assertTrue(receipt["atomic_commit"])
             self.assertFalse(receipt["source_template_mutated"])
             self.assertEqual(source.read_bytes(), before)
 
             mapped = build_document_map(destination)
-            self.assertIn("담당자=김우준", mapped["text"])
+            self.assertIn("담당자=홍길동", mapped["text"])
             tables = build_table_map(destination)
             school_value = next(
                 cell["text"]
                 for cell in tables["tables"][0]["cells"]
                 if cell["row"] == 0 and cell["col"] == 1
             )
-            self.assertEqual(school_value, "창원과학고")
+            self.assertEqual(school_value, "샘플고등학교")
 
     def test_intelligent_fill_fails_closed_on_ambiguous_label(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -160,7 +160,7 @@ class P338RichBuilderTests(unittest.TestCase):
             doc.save_to_path(str(path))
             doc.close()
             with self.assertRaisesRegex(ValueError, "ambiguous"):
-                plan_intelligent_template_fill(path, {"학교": "창원과학고"})
+                plan_intelligent_template_fill(path, {"학교": "샘플고등학교"})
 
     def test_contract_keeps_preview_claim_bounded(self):
         contract = rich_builder_contract()

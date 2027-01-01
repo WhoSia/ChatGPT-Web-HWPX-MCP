@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from hwpx import HwpxDocument
+from hwpx_mcp.document.host_cell_text import set_host_cell_text
 from hwpx.table_patch import apply_table_ops
 from hwpx.tools.table_navigation import _collect_document_tables
 
@@ -203,15 +204,17 @@ def _direct_table_operation(candidate: Path, table_locator: str, op: dict) -> No
         elif name == "set_cell_text":
             cell = _resolve_cell(target, op.get("cell"))
             native_cell = table.cell(int(cell["row"]), int(cell["col"]))
-            # Replacing the text of a host cell is not equivalent to editing
-            # its child table; preserve nested native structure fail-closed.
+            # set_cell_text would delete a table inside the cell, so a host
+            # cell only has its own words changed.
             if any(element.tag == "{http://www.hancom.co.kr/hwpml/2011/paragraph}tbl"
                    for element in native_cell.element.iter()):
-                raise ValueError("NESTED_TABLE_HOST_CELL_TEXT_EDIT_DEFERRED")
-            table.set_cell_text(
-                int(cell["row"]), int(cell["col"]), str(op.get("text", "")),
-                logical=True, preserve_format=True,
-            )
+                set_host_cell_text(native_cell.element, str(op.get("text", "")))
+                table.mark_dirty()
+            else:
+                table.set_cell_text(
+                    int(cell["row"]), int(cell["col"]), str(op.get("text", "")),
+                    logical=True, preserve_format=True,
+                )
         elif name == "set_cell_shading":
             cell = _resolve_cell(target, op.get("cell"))
             color = op.get("color")

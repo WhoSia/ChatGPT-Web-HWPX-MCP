@@ -25,6 +25,7 @@ from mcp.types import CallToolResult, TextContent
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from hwpx_mcp.delivery.p333_file_delivery import export_revision, handoff
+from hwpx_mcp.agentic.story_text import outside_body
 from hwpx_mcp.forms.blanks import find_blanks, plan_fill
 from hwpx_mcp.interfaces.edit_contract import check_edits
 from hwpx_mcp.interfaces.p425_competitive_workflows import markdown_to_rich_plan
@@ -220,6 +221,8 @@ def register_tools(app) -> None:
         format: str = "json", include_tables: bool = True,
     ) -> dict:
         """Read body paragraphs and tables with the addresses hwpx_edit takes.
+        The first JSON page also lists header, footer, note and text box text
+        as outside_body; edit those with the same addresses or find/replace.
 
         query keeps only paragraphs containing it in either format; tables are not
         filtered by query. Set include_tables=false to omit grids (especially large
@@ -256,7 +259,7 @@ def register_tools(app) -> None:
         rows = [
             {"at": p["locator"], "text": p["text"],
              **({"equations": math[p["locator"]]} if p["locator"] in math else {})}
-            for p in app.build_document_map(path)["paragraphs"]
+            for p in (mapped := app.build_document_map(path))["paragraphs"]
             if p["container"] == "section-body"
             and (p["text"].strip() or p["locator"] in math) and query in p["text"]
         ]
@@ -272,6 +275,7 @@ def register_tools(app) -> None:
             "document_id": document_id, "revision": int(metadata["revision"]),
             "filename": metadata.get("filename"), "converted_from": metadata.get("converted_from"), "paragraphs": rows[offset:offset + limit],
             "paragraph_total": len(rows), "tables": tables,
+            **({"outside_body": extra} if offset == 0 and (extra := outside_body(path, mapped, query=query)) else {}),
             "note": "null in a grid means the cell is covered by a merged cell.",
         }
 

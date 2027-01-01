@@ -185,14 +185,14 @@ class SingleUserOAuthProvider(
         if pending is None:
             recent = self._recent_approval(request_id)
             if recent is not None and self.configured and secrets.compare_digest(
-                supplied_passphrase, self.passphrase
+                supplied_passphrase.encode(), self.passphrase.encode()
             ):
                 return True, recent
             return False, "Authorization request expired or is unknown."
         if not self.configured:
             return False, "P11_OAUTH_PASSPHRASE is not configured with at least 12 characters."
 
-        if not secrets.compare_digest(supplied_passphrase, self.passphrase):
+        if not secrets.compare_digest(supplied_passphrase.encode(), self.passphrase.encode()):
             pending.attempts += 1
             if pending.attempts >= MAX_APPROVAL_ATTEMPTS:
                 self.store.delete("pending", request_id)

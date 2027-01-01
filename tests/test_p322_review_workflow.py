@@ -81,13 +81,13 @@ class P322ReviewWorkflowTests(unittest.TestCase):
                 [{
                     "op": "fill_form_field",
                     "name": "student_name",
-                    "value": "김우준",
+                    "value": "홍길동",
                 }],
                 expected_revision=2,
                 current_revision=2,
             )
             second = build_review_workflow_map(path)
-            self.assertEqual(second["form_fields"][0]["value"], "김우준")
+            self.assertEqual(second["form_fields"][0]["value"], "홍길동")
             self.assertFalse(second["form_fields"][0]["is_placeholder"])
 
     def test_checkbox_create_and_toggle(self):

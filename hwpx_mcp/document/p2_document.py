@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import tempfile
 import zipfile
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Callable
 from xml.etree import ElementTree
 
 SECTION_PREFIX = "Contents/section"
+INLINE_ATOMS = {"tab": "\t", "lineBreak": "\n", "nbSpace": "\u00a0", "fwSpace": "\u3000", "hyphen": "\u00ad"}
 
 
 def _local(tag: str) -> str:
@@ -30,7 +32,30 @@ def _paragraph_text(node: ElementTree.Element) -> str:
     folding their hp:t descendants into the outer paragraph duplicates and
     contaminates the outer text coordinate.
     """
-    return "".join(elem.text or "" for elem in _owned_text_nodes(node))
+    return "".join(_inline_text(elem) for elem in _owned_text_nodes(node))
+
+
+def _inline_text(elem: ElementTree.Element) -> str:
+    """An hp:t is mixed content: words follow tab, break and highlight elements."""
+    return (elem.text or "") + "".join(
+        INLINE_ATOMS.get(_local(child.tag), "") + (child.tail or "") for child in elem)
+
+
+def _set_inline_text(elem: ElementTree.Element, value: str) -> None:
+    """Replace an hp:t's words; tabs and breaks in ``value`` become elements again."""
+    old_tabs = [child for child in elem if _local(child.tag) == "tab"]
+    for child in list(elem):
+        if _local(child.tag) in INLINE_ATOMS:
+            elem.remove(child)
+        else:
+            child.tail = None
+    namespace = elem.tag.rsplit("}", 1)[0] + "}" if "}" in elem.tag else ""
+    names = {char: name for name, char in INLINE_ATOMS.items()}
+    pieces = re.split("([" + "".join(names) + "])", value)
+    elem.text = pieces[0]
+    for atom, words in zip(pieces[1::2], pieces[2::2]):
+        kept = old_tabs.pop(0).attrib if atom == "\t" and old_tabs else {}
+        ElementTree.SubElement(elem, namespace + names[atom], dict(kept)).tail = words
 
 
 def _owned_text_nodes(parent: ElementTree.Element):
@@ -184,9 +209,9 @@ def _replace_paragraph_text(node: ElementTree.Element, new_text: str) -> tuple[s
     text_nodes = list(_owned_text_nodes(node))
     if not text_nodes:
         raise ValueError("Target paragraph has no editable text node")
-    text_nodes[0].text = new_text
+    _set_inline_text(text_nodes[0], new_text)
     for elem in text_nodes[1:]:
-        elem.text = ""
+        _set_inline_text(elem, "")
     return before, new_text
 
 

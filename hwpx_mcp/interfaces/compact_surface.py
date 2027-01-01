@@ -389,7 +389,10 @@ def register_tools(app) -> None:
         image-based PDF for sharing or printing (approximate layout, up to 60 pages)."""
         metadata, _ = app._owned_document(document_id)
         if format == "pdf":
-            current, expiry = revision or int(metadata["revision"]), int(time.time()) + 900
+            latest = int(metadata["revision"])
+            if not 0 <= revision <= latest:
+                raise ValueError(f"REVISION_OUT_OF_RANGE: 0 (latest) or 1..{latest}")
+            current, expiry = revision or latest, int(time.time()) + 900
             url = (f"{core.PUBLIC_BASE_URL}/pdf?d={document_id}&rev={current}&exp={expiry}"
                    f"&sig={_pdf_signature(core, document_id, current, expiry)}")
             return {"download_url": url, "revision": current, "expires_at": core._utc_iso(expiry),

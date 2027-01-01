@@ -41,10 +41,16 @@ def _problem(edit: dict) -> str:
     return "unknown shape; use find/replace, at/text, after/insert, delete, memo or table"
 
 
+def check_text(value: str, where: str) -> None:
+    if _NOT_XML.search(value):
+        raise ValueError(f"INVALID_TEXT: {where} holds a control or unpaired character")
+
+
 def check_edits(edits: list) -> None:
     for number, edit in enumerate(edits):
         problem = _problem(edit) if isinstance(edit, dict) else "must be an object"
         if problem:
             raise ValueError(f"INVALID_EDIT: edit {number}: {problem}")
-        if any(isinstance(v, str) and _NOT_XML.search(v) for v in edit.values()):
-            raise ValueError(f"INVALID_TEXT: edit {number} holds a control or unpaired character")
+        for value in edit.values():
+            if isinstance(value, str):
+                check_text(value, f"edit {number}")

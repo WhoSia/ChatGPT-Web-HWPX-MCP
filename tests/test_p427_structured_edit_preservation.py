@@ -340,9 +340,10 @@ class NestedStructuredPreservationTests(unittest.TestCase):
         self.assertEqual(raw_nested_table_count(self.path), 2)
 
     def test_whole_cell_replacement_remains_blocked_for_a_host_cell(self):
+        # The strict preserved-edit surface keeps host paragraphs byte-stable.
         outer = build_advanced_table_map(self.path)["tables"][0]
         original = self.path.read_bytes()
-        with self.assertRaisesRegex(ValueError, "NESTED_TABLE_HOST_CELL_TEXT_EDIT_DEFERRED"):
+        with self.assertRaisesRegex(ValueError, "R3_UNDECLARED_NESTED_TABLE_ANCHOR_DRIFT"):
             self.edit({
                 "op": "set_cell_text", "table": outer["locator"],
                 "cell": outer["cells"][0]["locator"], "text": "새 셀 내용",

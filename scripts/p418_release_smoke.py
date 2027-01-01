@@ -6,10 +6,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hwpx_mcp.orchestration.p418_product import document_agent_contract, prepare_document_task
+from hwpx_mcp.release import PRODUCT
 
 contract = document_agent_contract()
 assert contract["phase"] == "P4.18"
-assert contract["product"] == "0.43.0-p4.18"
+assert contract["product"] == PRODUCT
 assert contract["product_goal"] == "ONE_PRIMARY_TASK_SURFACE_OVER_VERIFIED_EXISTING_HWPX_CAPABILITIES"
 assert set(contract["task_kinds"]) == {"CREATE", "EDIT_INTENT", "TEMPLATE_FILL", "DELIVER", "INSPECT"}
 

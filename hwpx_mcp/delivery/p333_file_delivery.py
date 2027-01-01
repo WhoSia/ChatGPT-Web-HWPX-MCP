@@ -109,7 +109,7 @@ async def download_revision(core, request):
     digest = request.query_params.get("sha", "")
     signature = request.query_params.get("sig", "")
     expected = _signature(core, document_id, revision, digest, expiry)
-    if not signature or not hmac.compare_digest(signature, expected):
+    if not signature or not hmac.compare_digest(signature.encode(), expected.encode()):
         return PlainTextResponse("Invalid download signature", status_code=403)
     row = core.DOCUMENT_STORE.load_revision(document_id, revision)
     if row is None:

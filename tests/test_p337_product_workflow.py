@@ -93,19 +93,19 @@ class P337ProductWorkflowTests(unittest.TestCase):
             before = source.read_bytes()
             planned = plan_literal_placeholder_fill(
                 source,
-                {"{{name}}": "김우준", "{{org}}": "연구팀"},
+                {"{{name}}": "홍길동", "{{org}}": "연구팀"},
             )
             self.assertEqual(planned["operation_count"], 2)
             receipt = fill_template_atomic(
                 source,
                 destination,
-                {"{{name}}": "김우준", "{{org}}": "연구팀"},
+                {"{{name}}": "홍길동", "{{org}}": "연구팀"},
                 validator=lambda path: core.validate_hwpx_package(path),
             )
             self.assertTrue(receipt["atomic_commit"])
             self.assertEqual(source.read_bytes(), before)
             text = build_document_map(destination)["text"]
-            self.assertIn("김우준", text)
+            self.assertIn("홍길동", text)
             self.assertIn("연구팀", text)
             self.assertNotIn("{{name}}", text)
 
@@ -148,7 +148,7 @@ class P337ProductWorkflowTests(unittest.TestCase):
 
             filled = api.fill_template_and_deliver(
                 template_id,
-                {"{{name}}": "김우준"},
+                {"{{name}}": "홍길동"},
                 filename="filled.hwpx",
                 request_id="p337-fill",
                 require_unique=True,
@@ -158,7 +158,7 @@ class P337ProductWorkflowTests(unittest.TestCase):
             self.assertEqual(filled_receipt["delivery_status"], "READY_FOR_DOWNLOAD")
             self.assertIn("/deliveries/", filled_receipt["download_url"])
             mapped = api.get_document_map(filled_receipt["document_id"])
-            self.assertIn("성명: 김우준", mapped["paragraphs"][-1]["text"])
+            self.assertIn("성명: 홍길동", mapped["paragraphs"][-1]["text"])
             original = api.get_document_map(template_id)
             self.assertIn("{{name}}", original["paragraphs"][-1]["text"])
 

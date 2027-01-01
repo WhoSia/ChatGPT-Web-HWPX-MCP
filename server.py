@@ -853,7 +853,7 @@ async def download_artifact(request):
     if expires_at <= int(time.time()):
         return PlainTextResponse("Download link expired", status_code=410)
     expected = _download_signature(document_id, expires_at)
-    if not signature or not secrets.compare_digest(signature, expected):
+    if not signature or not secrets.compare_digest(signature.encode(), expected.encode()):
         return PlainTextResponse("Invalid download signature", status_code=403)
     try:
         metadata = _load_metadata(document_id)

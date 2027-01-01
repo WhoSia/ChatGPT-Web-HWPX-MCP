@@ -32,7 +32,6 @@ EXECUTABLE_PIN_TARGETS = {
     ".github/workflows/p415-ci.yml",
     ".github/workflows/p418-ci.yml",
     "Dockerfile",
-    "hwpx_mcp/interfaces/compact_server.py",
     "hwpx_mcp/orchestration/p418_product.py",
     "scripts/p418_release_smoke.py",
     "scripts/verify_production_boundary.py",

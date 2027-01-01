@@ -8,17 +8,16 @@ from ``compact_surface`` (backed by ``compact_core``), and serves the same
 custom routes as before (OAuth, ``/upload``, ``/pdf``, delivery links).
 
 Importing this module never loads the legacy ``server_p2`` tool listing.
-``server_p2`` stays the canonical declaration of the served version identity
-(``contracts/version_pins.ts`` reads ``P2_VERSION`` there); this module repeats
-the same literals as an executable pin, so the version-pin preflight lists it.
+``server_p2`` stays the canonical declaration of the served version identity;
+``hwpx_mcp.release`` reads it from there without importing it.
 """
 from __future__ import annotations
 
 import server as core
+from hwpx_mcp.release import PHASE, PRODUCT as P2_VERSION
 
-P2_VERSION = "0.43.0-p4.18"
 core.VERSION = P2_VERSION
-core.PHASE = "P4.18"
+core.PHASE = PHASE
 
 _original_metadata = core._metadata
 

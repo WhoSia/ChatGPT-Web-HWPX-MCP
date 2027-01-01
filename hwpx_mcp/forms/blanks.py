@@ -71,6 +71,20 @@ def find_blanks(tables: list[dict], inline_paragraphs: list[dict]) -> list[dict]
     return blanks
 
 
+def _fill_value(key: str, kind: str, value):
+    """Refuse values that would be written as junk; booleans only tick boxes."""
+    if kind == "checkbox":
+        from hwpx_mcp.agentic.form_schema import _normalize_choice  # imports this module
+
+        choice = _normalize_choice(value)
+        if choice is not None:
+            return choice
+    elif isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        return value
+    raise ValueError(f"INVALID_VALUE: {key!r} needs "
+                     + ("true or false" if kind == "checkbox" else "text or a number"))
+
+
 def plan_fill(blanks: list[dict], values: dict) -> tuple[list[dict], list[dict]]:
     """Turn ``{key: value}`` into (inline operations, table operations)."""
     by_key = {blank["key"]: blank for blank in blanks}
@@ -80,12 +94,15 @@ def plan_fill(blanks: list[dict], values: dict) -> tuple[list[dict], list[dict]]
     inline, table = [], []
     for key, value in values.items():
         blank = by_key[key]
+        if value is None:  # the same as not sending the key
+            continue
+        value = _fill_value(key, blank["kind"], value)
         if blank["kind"] == "cell":
             table.append({"op": "set_cell_text", "table": blank["table"],
                           "cell": blank["target"], "text": str(value)})
             continue
         if blank["kind"] == "checkbox":
-            if value is False or value == "":
+            if not value:
                 continue
             text = "■"
         elif blank["kind"] == "line":

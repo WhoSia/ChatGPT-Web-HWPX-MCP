@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Exact release and protected-resource boundary
-        run: python scripts/verify_production_boundary.py --base-url https://chatgpt-web-hwpx-mcp-p0.onrender.com --version "0.43.0-p4.18" --commit "${{ github.sha }}"
+        run: python scripts/verify_production_boundary.py --base-url https://chatgpt-web-hwpx-mcp-p0.onrender.com --version "$(sed -n 's/^P2_VERSION = "\(.*\)"/\1/p' server_p2.py)" --commit "${{ github.sha }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

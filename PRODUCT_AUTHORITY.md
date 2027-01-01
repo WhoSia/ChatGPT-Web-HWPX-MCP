@@ -4,7 +4,7 @@ This file is the single compact repository-level authority note for product phas
 
 ## Current product line — 2026-12-26
 
-- **Production:** Render deploy `dep-dcn0854ipgvc73arsphg`, source `ca36bf345966821795228d549ab26c67fbc48a45`, LIVE at entry. Billing suspension in older records is historical. The connected tool list exposes 18 compact tools but caches older argument schemas.
+- **Production:** Render deploy `dep-dcp1umkipgvc739982b0`, source `42656d5218c6d6be880bd43971f30c3b38ee613a`, LIVE (read from Render 2027-01-01); auto-deploy is off. Later `main` commits, including the slim `compact_server` entrypoint, are not deployed, so the production boundary check stays red (`PRODUCTION_VERSION_STALE`) until a manual deploy.
 - **Authenticated use:** created a nine-page report with eight sections, 80 text paragraphs and eight tables; mixed text/cell dry-run and commit succeeded, then revision 2 read and page 9 confirmed the edits. Both signed revision downloads matched their SHA-256; 170/170 paragraph locators stable, exactly two text changes, only Contents/section0.xml changed. Stale revision refused.
 - **Main:** P4.31 direction continues: page-guided editing, compact authoring, form fidelity and verified delivery. New source through `e4c5637` fixes search/outline coherence, authoring guidance, native table headers and filtered reads. These changes are not deployed yet.
 - **Limits:** actual PNGs were reviewed in ChatGPT; the last page contained only a small table, so visual page balance is not accepted. Native Windows Hancom re-open, independent human consumer save/open, exact-head full legacy/DB lifecycle and new-build deployment remain separate gates.

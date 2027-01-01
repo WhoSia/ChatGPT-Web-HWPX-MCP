@@ -55,7 +55,9 @@ def _set_inline_text(elem: ElementTree.Element, value: str) -> None:
     elem.text = pieces[0]
     for atom, words in zip(pieces[1::2], pieces[2::2]):
         kept = old_tabs.pop(0).attrib if atom == "\t" and old_tabs else {}
-        ElementTree.SubElement(elem, namespace + names[atom], dict(kept)).tail = words
+        child = elem.makeelement(namespace + names[atom], dict(kept))  # lxml or ElementTree
+        child.tail = words
+        elem.append(child)
 
 
 def _owned_text_nodes(parent: ElementTree.Element):

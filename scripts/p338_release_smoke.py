@@ -74,13 +74,13 @@ with tempfile.TemporaryDirectory(prefix="p338-") as tmp:
     fill = intelligent_fill_atomic(
         template,
         filled,
-        {"name": "P3.38", "학교": "창원과학고"},
+        {"name": "P3.38", "학교": "샘플고등학교"},
     )
     assert fill["atomic_commit"]
     assert "담당자=P3.38" in build_document_map(filled)["text"]
     table_map = build_table_map(filled)
     assert any(
-        cell["text"] == "창원과학고"
+        cell["text"] == "샘플고등학교"
         for cell in table_map["tables"][0]["cells"]
     )
 

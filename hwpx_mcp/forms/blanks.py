@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from hwpx_mcp.interfaces.edit_contract import check_text
+
 _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]{1,40}?)\s*\}\}")
 _LABEL_LINE = re.compile(r"^\s*(?:[-·○□◦]\s*)?([^:：{}□☐■☑]{1,20}?)\s*([:：])\s*$")
 _CHECKBOX = re.compile(r"[□☐]\s*([^□☐■☑,/|\[\]()]{1,30})")
@@ -80,6 +82,7 @@ def _fill_value(key: str, kind: str, value):
         if choice is not None:
             return choice
     elif isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        check_text(str(value), repr(key))
         return value
     raise ValueError(f"INVALID_VALUE: {key!r} needs "
                      + ("true or false" if kind == "checkbox" else "text or a number"))

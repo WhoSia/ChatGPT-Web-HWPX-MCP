@@ -256,10 +256,11 @@ def register_tools(app) -> None:
         math: dict[str, list[str]] = {}
         for equation in app.build_equation_map(path)["equations"]:
             math.setdefault(equation["paragraph_locator"], []).append(equation["script"])
+        mapped = app.build_document_map(path)
         rows = [
             {"at": p["locator"], "text": p["text"],
              **({"equations": math[p["locator"]]} if p["locator"] in math else {})}
-            for p in (mapped := app.build_document_map(path))["paragraphs"]
+            for p in mapped["paragraphs"]
             if p["container"] == "section-body"
             and (p["text"].strip() or p["locator"] in math) and query in p["text"]
         ]

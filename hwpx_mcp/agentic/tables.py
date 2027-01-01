@@ -99,6 +99,8 @@ def analyse_totals(table: dict, *, header_rows: int = 1) -> dict:
     """Column statistics and a check of declared 합계/총계 rows against data rows."""
     grid = table_grid(table)
     rows, cols = int(table["rows"]), int(table["cols"])
+    if not 0 <= header_rows <= rows:
+        raise ValueError("HEADER_ROWS_OUT_OF_RANGE")
     total_rows = {r for r in range(rows) if r >= header_rows and any(_TOTAL_LABEL.search(str(c)) for c in grid[r])}
     data_rows = [r for r in range(header_rows, rows) if r not in total_rows]
 
@@ -238,6 +240,8 @@ def fill_from_markdown_operations(
     rows, cols = parsed["rows"], parsed["cols"]
     target_rows, target_cols = int(table["rows"]), int(table["cols"])
     offset = int(start_row)
+    if offset < 0:
+        raise ValueError("START_ROW_OUT_OF_RANGE: start_row counts from 0")
     if offset + len(rows) > target_rows:
         raise ValueError(
             f"TABLE_TOO_SMALL: Markdown {len(rows)}행 × {cols}열이 대상 표의 남은 {target_rows - offset}행 × {target_cols}열을 넘음"

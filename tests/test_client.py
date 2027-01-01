@@ -648,7 +648,7 @@ async def main() -> None:
                     "task": {
                         "kind": "TEMPLATE_FILL",
                         "template_document_id": p418_template_id,
-                        "values": {"{{name}}": "김우준"},
+                        "values": {"{{name}}": "홍길동"},
                         "filename": "p418-product-filled.hwpx",
                         "request_id": "p418-ci-fill",
                         "require_unique": True,
@@ -674,7 +674,7 @@ async def main() -> None:
                 }))
                 if (
                     not p418_filled_inspect
-                    or "성명: 김우준" not in (p418_filled_inspect.get("views", {}).get("DOCUMENT_MAP", {}).get("text") or "")
+                    or "성명: 홍길동" not in (p418_filled_inspect.get("views", {}).get("DOCUMENT_MAP", {}).get("text") or "")
                 ):
                     raise RuntimeError(f"P4.18 filled-document inspection failed: {p418_filled_inspect}")
 
@@ -1566,7 +1566,7 @@ async def main() -> None:
             template_delivery = _payload(template_call)
             filled_call = await client.call_tool("fill_template_copy_and_deliver", {
                 "template_document_id": template_delivery["document_id"],
-                "values": {"{{name}}": "김우준"},
+                "values": {"{{name}}": "홍길동"},
                 "filename": "양식-완성.hwpx",
                 "request_id": "p337-oauth-fill",
                 "require_unique": True,
@@ -1577,7 +1577,7 @@ async def main() -> None:
             filled_map = _payload(await client.call_tool(
                 "get_document_map", {"document_id": filled_delivery["document_id"]}
             ))
-            assert any("성명: 김우준" == p["text"] for p in filled_map["paragraphs"])
+            assert any("성명: 홍길동" == p["text"] for p in filled_map["paragraphs"])
 
             rich_call = await client.call_tool("create_rich_plan_copy_and_deliver", {
                 "rich_plan": {
@@ -1734,7 +1734,7 @@ async def main() -> None:
 
             smart_call = await client.call_tool("fill_template_intelligently_and_deliver", {
                 "template_document_id": template_delivery["document_id"],
-                "values": {"name": "김우준"},
+                "values": {"name": "홍길동"},
                 "filename": "양식-지능형-완성.hwpx",
                 "request_id": "p338-oauth-smart-fill",
             })
@@ -1744,7 +1744,7 @@ async def main() -> None:
             smart_map = _payload(await client.call_tool(
                 "get_document_map", {"document_id": smart_delivery["document_id"]}
             ))
-            assert any("성명: 김우준" == p["text"] for p in smart_map["paragraphs"])
+            assert any("성명: 홍길동" == p["text"] for p in smart_map["paragraphs"])
 
             renewed = _payload(await client.call_tool("deliver_document", {"document_id": delivery_id, "revision": 1}))
             assert renewed["sha256"] == delivery["sha256"]

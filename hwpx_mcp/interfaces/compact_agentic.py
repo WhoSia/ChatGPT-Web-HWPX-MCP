@@ -27,6 +27,7 @@ from hwpx_mcp.agentic.form_schema import (
 )
 from hwpx_mcp.agentic.lint import ALL_CHECKS, lint_document, plan_autofix_operations
 from hwpx_mcp.agentic.maps import load_maps, table_grid
+from hwpx_mcp.interfaces.edit_contract import check_edits
 from hwpx_mcp.agentic.pii import mask_pii, scan_pii
 from hwpx_mcp.agentic.outline import build_outline, locate_matches, read_section
 from hwpx_mcp.agentic.patch import (
@@ -365,6 +366,7 @@ def register_agentic_tools(app) -> None:
         current = int(metadata["revision"])
         if int(revision) != current:
             raise ValueError(f"Stale revision: current is {current}")
+        check_edits(edits)
         plan_sha = patch_plan_sha256(edits, current)
         validator = _validator_for(app, metadata)
         if dry_run:

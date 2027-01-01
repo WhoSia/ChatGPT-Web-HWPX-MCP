@@ -1,0 +1,9 @@
+{
+  "schema": "harness.pointer/v1",
+  "lab": "ChatGPT-Web-HWPX-MCP",
+  "ssot_repo": "WhoSia/dispatch-hub",
+  "ssot_pin_sha": "130da8e7faf615cb7f1266701d7bf885906d9e23",
+  "verify_cmd": ["python -m pytest -q", "python scripts/p419_layout_audit.py", "python -m py_compile server.py server_p2.py"],
+  "lang_policy": "Python 3.12 MCP server/storage adapter (server.py, server_p2.py, hwpx_mcp/); new repo tooling in Rust (rust/, std-only) or strict TypeScript (contracts/*.ts, scripts/*_cli.ts), not Python",
+  "forbidden": ["force-push", "AI trailers (Co-Authored-By)", "feature branches or PRs (main only)", "GitHub Actions commits", "private documents, chat logs, third-party HWP files or credentials in this public repo", "AGPL dependencies", "automatic deploy or promotion without the owner's approval"]
+}

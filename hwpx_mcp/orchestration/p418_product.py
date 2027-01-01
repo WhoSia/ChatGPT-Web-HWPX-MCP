@@ -4,8 +4,9 @@ import hashlib
 import json
 from typing import Any, Mapping
 
+from hwpx_mcp.release import PRODUCT
+
 PHASE = "P4.18"
-PRODUCT = "0.43.0-p4.18"
 TASK_SCHEMA = "chatgpt-web-hwpx-mcp/p4.18/document-task/v1"
 CONTRACT_SCHEMA = "chatgpt-web-hwpx-mcp/p4.18/document-agent-contract/v1"
 

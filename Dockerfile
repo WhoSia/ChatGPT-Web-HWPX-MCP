@@ -33,7 +33,6 @@ RUN mkdir -p /out && npx --yes -p typescript@5.9.2 tsc --strict --target ES2022 
 FROM docker.io/library/python:3.12-slim AS release-smoke-builder
 
 WORKDIR /app
-ENV HWPX_PRODUCT_RELEASE=0.43.0-p4.18
 
 COPY requirements.txt .
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
@@ -133,7 +132,6 @@ CMD ["python", "server_p2.py"]
 # Inherited build layers are discarded; copy only the deployable runtime.
 FROM docker.io/library/python:3.12-slim AS production
 WORKDIR /app
-ENV HWPX_PRODUCT_RELEASE=0.43.0-p4.18
 COPY requirements.txt ./
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir -r requirements.txt

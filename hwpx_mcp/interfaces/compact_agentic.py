@@ -18,6 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent
 
+from hwpx_mcp.agentic.compact_views import compact_fields, form_map, sample_findings
 from hwpx_mcp.agentic.diff import compare_documents
 from hwpx_mcp.agentic.extract import extract_documents, records_to_csv
 from hwpx_mcp.agentic.form_schema import (
@@ -173,15 +174,24 @@ def register_agentic_tools(app) -> None:
         return core.mcp.tool()(run)
 
     @tool
-    def hwpx_outline(document_id: str, include_tables: bool = True) -> dict:
+    def hwpx_outline(document_id: str, include_tables: bool = True, view: str = "outline") -> dict:
         """Table of contents of a document: numbered section ids, heading text and
         paragraph ranges, so a long document can be read section by section
         (hwpx_read with section="s3") instead of whole. Long files: read only the
         sections you need.
+
+        view="map" answers "what is in this form and where do I type": title,
+        headings, data tables with their first row, and each table's blank keys
+        for hwpx_fill. Start there for forms.
         """
         metadata, path = app._owned_document(document_id)
         maps = load_maps(path, formatting=True)
         data = build_outline(maps)
+        if view == "map":
+            tables = maps["tables"].get("tables", [])
+            blanks = find_blanks(tables, maps["inline"].get("paragraphs", []))
+            return {"document_id": document_id, "revision": int(metadata["revision"]),
+                    "filename": metadata.get("filename"), **form_map(data, tables, blanks)}
         outline = data["outline"]
         if not include_tables:
             outline = [{key: value for key, value in entry.items() if key != "tables"} for entry in outline]
@@ -235,11 +245,12 @@ def register_agentic_tools(app) -> None:
         return {"document_id": document_id, "revision": revision, "source_sha256": digest, **result}
 
     @tool
-    def hwpx_form_schema(document_id: str) -> dict:
+    def hwpx_form_schema(document_id: str, include_json_schema: bool = False) -> dict:
         """Describe what a form asks for before filling it: every blank (cell beside
         a label, "label:" line, {{placeholder}}, □ box, native click-here field)
         with a guessed type and format (date, phone, email, money, …), required
-        hints, and a JSON-Schema-like spec for the values object hwpx_fill_form takes.
+        hints. Fields omit defaults (optional, empty, plain text up to 200 chars);
+        include_json_schema=true adds the same rules as a JSON Schema.
         """
         metadata, path = app._owned_document(document_id)
         maps = load_maps(path)
@@ -250,9 +261,9 @@ def register_agentic_tools(app) -> None:
             "revision": int(metadata["revision"]),
             "field_count": schema["field_count"],
             "required": schema["required"],
-            "fields": schema["fields"][:MAX_SCHEMA_FIELDS],
+            "fields": compact_fields(schema["fields"][:MAX_SCHEMA_FIELDS]),
             "truncated": schema["field_count"] > MAX_SCHEMA_FIELDS,
-            "json_schema": schema["json_schema"],
+            **({"json_schema": schema["json_schema"]} if include_json_schema else {}),
             "note": "Fill with hwpx_fill_form(document_id, revision, values): keys are field 'key'; checkbox values are true/false.",
         }
 
@@ -441,6 +452,10 @@ def register_agentic_tools(app) -> None:
         maps = load_maps(path, formatting=True)
         report = lint_document(path, maps, selected)
         if not fix:
+            if not selected or len(selected) > 1:
+                report["findings"], omitted = sample_findings(report["findings"])
+                if omitted:
+                    report["findings_omitted"] = f"{omitted} repeats; run one check alone to list them"
             return {"document_id": document_id, "revision": current, "fixed": False, **report,
                     "next": "hwpx_lint(fix=true) applies safe whitespace/typo fixes; other findings need hwpx_edit or hwpx_patch."}
         plan = plan_autofix_operations(maps, selected or list(ALL_CHECKS))

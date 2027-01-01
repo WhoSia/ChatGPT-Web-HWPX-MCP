@@ -88,7 +88,7 @@ def register_upload(core) -> None:
             expiry = int(query.get("exp", "0"))
         except ValueError:
             expiry = 0
-        if expiry < time.time() or not hmac.compare_digest(sig, _ticket_signature(core, nonce, expiry)):
+        if expiry < time.time() or not hmac.compare_digest(sig.encode(), _ticket_signature(core, nonce, expiry).encode()):
             return JSONResponse({"error": "LINK_EXPIRED_OR_INVALID"}, 403, headers)
         if request.method == "GET":
             return HTMLResponse(_UPLOAD_PAGE, headers=headers)
@@ -155,7 +155,7 @@ def register_pdf(core) -> None:
         except ValueError:
             revision = expiry = 0
         expected = _pdf_signature(core, document_id, revision, expiry)
-        if expiry < time.time() or not hmac.compare_digest(sig, expected):
+        if expiry < time.time() or not hmac.compare_digest(sig.encode(), expected.encode()):
             return JSONResponse({"error": "LINK_EXPIRED_OR_INVALID"}, 403, headers)
         row = core.DOCUMENT_STORE.load_revision(document_id, revision)
         if row is None:

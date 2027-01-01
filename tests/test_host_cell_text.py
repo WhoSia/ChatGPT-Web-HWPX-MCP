@@ -40,3 +40,22 @@ def test_tabs_are_kept_as_elements_and_clearing_is_allowed():
     assert cell.paragraphs[0].text == ""
     assert len(_inner(cell)) == 1
     document.close()
+
+
+def test_a_different_number_of_lines_is_refused_without_changes():
+    document, cell = _host()
+    before = etree.tostring(cell.element)
+    with pytest.raises(ValueError, match="NESTED_TABLE_HOST_CELL_LINE_COUNT"):
+        set_host_cell_text(cell.element, "한 줄\n두 줄")
+    assert etree.tostring(cell.element) == before
+    document.close()
+
+
+def test_an_empty_host_cell_gets_its_text_before_the_inner_table():
+    document, cell = _host("")
+    set_host_cell_text(cell.element, "제목")
+    paragraph = cell.element.find("{*}subList/{*}p")
+    flow = [node.tag.split("}")[1] for node in paragraph.iter() if node.tag.split("}")[1] in ("t", "tbl")]
+    assert flow.index("t") < flow.index("tbl")
+    assert cell.paragraphs[0].text == "제목"
+    document.close()

@@ -8,6 +8,12 @@ A remote, authenticated [Model Context Protocol](https://modelcontextprotocol.io
 
 > **Current release evidence (2026-12-26 KST):** Render deploy `dep-dcn0854ipgvc73arsphg` serves `ca36bf3`. An authenticated ChatGPT MCP call created an eight-section report with 80 body paragraphs and eight tables; the renderer reported nine pages. A dry-run and committed mixed text/table patch returned revision 2; section readback and page 9 confirmed the changes, and a stale revision was rejected. Both signed revisions were downloaded, their SHA-256 values matched the delivery links, and all 170 paragraph locators matched; precisely two texts changed and only Contents/section0.xml differed. This is live evidence for that build, not later main commits or native Hancom acceptance. Connector schema may be cached; refresh the connection when new arguments are not visible. [Authoring guidance](skills/hwpx-authoring/SKILL.md) routes by the tools actually exposed.
 
+## Current state — 2027-01-02 (HEAD `403592e3`)
+
+- **Served version identity has one declaration:** `server_p2.py` `P2_VERSION` = `0.43.0-p4.18` and `core.PHASE` = `P4.18`, read as text by `hwpx_mcp/release.py` (no `VERSION` file; the unused `HWPX_PRODUCT_RELEASE` Docker env var was removed). The release smoke, `compact_server` and `p418_product` read this module; `test_workflows_do_not_hardcode_the_served_version` guards the workflows against hard-coded versions.
+- **Boundary check change:** any version whose `p<minor>.<n>` is 4.14 or higher requires `p414_evidence.durable_store_reachable` (phase rule instead of the former `0.39.0-p4.14`–`0.43.0-p4.18` list).
+- **Deployment record (2027-01-01):** live `main` was `8cbc450` while Render stayed on `ff7fa70`, so the boundary check reported `PRODUCTION_VERSION_STALE`; production deployment remains a separate owner step. Details: [release notes](docs/RELEASE_NOTES_VERSION_SYNC.md) · [version sync plan](docs/VERSION_SYNC_PLAN.md).
+
 ## Compact tools (main; new arguments may require deployment and connector refresh)
 
 The production image sets `HWPX_SURFACE=compact`, so a client (Claude, ChatGPT or other) sees eighteen tools: nine everyday tools plus nine agentic tools. Six MCP workflow prompts (`official_draft_to_form`, `form_review_checklist`, `report_version_diff`, `meeting_notes_to_table`, `long_document_digest`, `safe_bulk_edit`) are listed next to them. **Connector setup, OAuth troubleshooting and local runs (Docker / stdio): [docs/CONNECTOR_SETUP.md](docs/CONNECTOR_SETUP.md).**

@@ -26,16 +26,24 @@ TARGET_PRODUCT = "1.0.0" + "-p5.0"
 TARGET_PHASE = "P" + "5.0"
 
 EXECUTABLE_PIN_TARGETS = {
-    ".github/workflows/p1-ci.yml",
-    ".github/workflows/p1-remote.yml",
-    ".github/workflows/p414-ci.yml",
-    ".github/workflows/p415-ci.yml",
-    ".github/workflows/p418-ci.yml",
     "hwpx_mcp/orchestration/p418_product.py",
     "scripts/p418_release_smoke.py",
     "server_p2.py",
     "tests/test_client.py",
 }
+
+
+WORKFLOW_DIR = ROOT / ".github" / "workflows"
+
+
+def test_workflows_do_not_hardcode_the_served_version():
+    """Workflows read the served version from server_p2.py. Other phases' own pins (for example
+    P4.17's corpus product) are deliberate and are not checked here."""
+    served = _served_version()
+    files = sorted(WORKFLOW_DIR.glob("*.yml"))
+    assert files, "no workflow files found"
+    offenders = [f.name for f in files if served in f.read_text(encoding="utf-8")]
+    assert offenders == [], f"served version {served} hardcoded in workflows: {offenders}"
 
 
 def _tsc_command() -> list[str] | None:
